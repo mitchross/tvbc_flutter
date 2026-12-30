@@ -19,8 +19,39 @@ void main() {
   });
 
   test('convertToDaysHoursMins', () {
-    expect(CalculatorUtils.convertToDaysHoursMins(3 * 1440 + 14 * 60), '3d 14h 0m');
+    expect(CalculatorUtils.convertToDaysHoursMins(3 * 1440 + 14 * 60),
+        '3d 14h 0m');
     expect(CalculatorUtils.convertToDaysHoursMins(0), '0d 0h 0m');
+  });
+
+  test('fineTuneBingeTime commercial preset and credit floor', () {
+    // 30 min, commercials -> 22, minus 2+1 credits = 19 * 10 = 190 min = 0d 3h 10m
+    expect(
+        CalculatorUtils.fineTuneBingeTime(
+            totalEpisodes: 10,
+            runtime: 30,
+            openingCreditTime: 2,
+            closingCreditTime: 1,
+            hasCommercials: true),
+        '0d 3h 10m');
+    // No credits -> 30 * 2 = 60 min
+    expect(
+        CalculatorUtils.fineTuneBingeTime(
+            totalEpisodes: 2,
+            runtime: 30,
+            openingCreditTime: 0,
+            closingCreditTime: 0,
+            hasCommercials: false),
+        '0d 1h 0m');
+    // Excess credits clamp to 0
+    expect(
+        CalculatorUtils.fineTuneBingeTime(
+            totalEpisodes: 5,
+            runtime: 30,
+            openingCreditTime: 20,
+            closingCreditTime: 20,
+            hasCommercials: false),
+        '0d 0h 0m');
   });
 
   test('numberOfSeasons drops Specials season', () {

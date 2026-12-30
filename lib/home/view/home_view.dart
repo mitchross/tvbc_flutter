@@ -17,9 +17,8 @@ class HomeView extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.all(15),
           child: SearchBar(
-            onSubmitted: (value) => context
-                .read<SearchCubit>()
-                .search(value, type: context.read<SearchCubit>().state.searchType),
+            onSubmitted: (value) => context.read<SearchCubit>().search(value,
+                type: context.read<SearchCubit>().state.searchType),
           ),
         ),
         BlocBuilder<SearchCubit, SearchState>(
@@ -47,11 +46,33 @@ class HomeView extends StatelessWidget {
           child: BlocBuilder<SearchCubit, SearchState>(
             builder: (context, state) {
               switch (state.status) {
+                case SearchStatus.initial:
+                  return const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text(
+                        'Welcome to the Television Binge Calculator!\n\nSearch for a show or movie to begin.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 18),
+                      ),
+                    ),
+                  );
                 case SearchStatus.loading:
                   return const Center(child: CircularProgressIndicator());
                 case SearchStatus.failure:
-                  return const Center(
-                      child: Icon(Icons.warning, color: Colors.redAccent));
+                  return Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.warning, color: Colors.redAccent),
+                        const Text('Search failed. Check your connection.'),
+                        TextButton(
+                          onPressed: () => context.read<SearchCubit>().retry(),
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  );
                 case SearchStatus.success:
                   final results = state.searchResults ?? [];
                   if (results.isEmpty) {
@@ -62,7 +83,7 @@ class HomeView extends StatelessWidget {
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 3,
-                      childAspectRatio: 0.7,
+                      childAspectRatio: 0.45,
                       mainAxisSpacing: 8,
                       crossAxisSpacing: 8,
                     ),

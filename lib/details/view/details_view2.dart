@@ -24,25 +24,23 @@ class DetailsView2 extends StatelessWidget {
               body: Center(child: Text('Could not load details')));
         }
         final isTv = state.searchType == SearchType.tv;
-        final title = isTv
-            ? state.tvDetails?.name
-            : state.movieDetails?.title;
+        final title = isTv ? state.tvDetails?.name : state.movieDetails?.title;
         final backdrop = isTv
             ? state.tvDetails?.backdropPath
             : state.movieDetails?.backdropPath;
-        final poster = isTv
-            ? state.tvDetails?.posterPath
-            : state.movieDetails?.posterPath;
-        final overview = isTv
-            ? state.tvDetails?.overview
-            : state.movieDetails?.overview;
+        final poster =
+            isTv ? state.tvDetails?.posterPath : state.movieDetails?.posterPath;
+        final overview =
+            isTv ? state.tvDetails?.overview : state.movieDetails?.overview;
         final year = isTv
             ? CalculatorUtils.yearFrom(state.tvDetails?.firstAirDate)
             : CalculatorUtils.yearFrom(state.movieDetails?.releaseDate);
         final category = isTv
             ? CalculatorUtils.firstGenre(state.tvDetails!)
-            : '';
-        final seasons = state.tvDetails?.seasons ?? [];
+            : CalculatorUtils.firstGenreForMovie(state.movieDetails!);
+        final seasons = isTv && state.tvDetails != null
+            ? CalculatorUtils.regularSeasons(state.tvDetails!)
+            : <Season>[];
 
         return Scaffold(
           appBar: AppBar(title: Text(title ?? 'Details')),
@@ -70,16 +68,103 @@ class DetailsView2 extends StatelessWidget {
                       const SizedBox(height: 8),
                       Text('TOTAL BINGE TIME',
                           style: Theme.of(context).textTheme.titleLarge),
-                      Text(state.bingeTime!,
+                      Text(state.fineTuneBingeTime ?? state.bingeTime!,
                           style: Theme.of(context).textTheme.headlineSmall),
+                      if (state.runtime != null)
+                        Text('Average runtime: ${state.runtime} min'),
                       if (state.episodeCount != null)
                         Text('${state.episodeCount} episodes'),
                     ],
+                    if (isTv) ...[
+                      const SizedBox(height: 16),
+                      Text('Fine-tune',
+                          style: Theme.of(context).textTheme.titleLarge),
+                      SwitchListTile(
+                        title: const Text(
+                            'Commercials (30 min -> 22, 60 min -> 45)'),
+                        value: state.hasCommercials,
+                        onChanged: (value) =>
+                            context.read<ShowdetailsCubit>().applyFineTune(
+                                  hasCommercials: value,
+                                  openingCreditTime: state.openingCreditTime,
+                                  closingCreditTime: state.closingCreditTime,
+                                ),
+                      ),
+                      ListTile(
+                        title: const Text('Opening credits (min)'),
+                        trailing: DropdownButton<int>(
+                          value: state.openingCreditTime,
+                          items: [0, 1, 2, 3, 4]
+                              .map((v) =>
+                                  DropdownMenuItem(value: v, child: Text('$v')))
+                              .toList(),
+                          onChanged: (v) =>
+                              context.read<ShowdetailsCubit>().applyFineTune(
+                                    hasCommercials: state.hasCommercials,
+                                    openingCreditTime: v ?? 0,
+                                    closingCreditTime: state.closingCreditTime,
+                                  ),
+                        ),
+                      ),
+                      ListTile(
+                        title: const Text('Closing credits (min)'),
+                        trailing: DropdownButton<int>(
+                          value: state.closingCreditTime,
+                          items: [0, 1, 2, 3, 4]
+                              .map((v) =>
+                                  DropdownMenuItem(value: v, child: Text('$v')))
+                              .toList(),
+                          onChanged: (v) =>
+                              context.read<ShowdetailsCubit>().applyFineTune(
+                                    hasCommercials: state.hasCommercials,
+                                    openingCreditTime: state.openingCreditTime,
+                                    closingCreditTime: v ?? 0,
+                                  ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () =>
+                            context.read<ShowdetailsCubit>().resetFineTune(),
+                        child: const Text('Reset fine-tune'),
+                      ),
+                    ],
+                    if (state.streaming?.items?.isNotEmpty == true) ...[
+                      const SizedBox(height: 16),
+                      Text('Streaming',
+                          style: Theme.of(context).textTheme.titleLarge),
+                      Builder(builder: (context) {
+                        final seen = <String>{};
+                        final names = <String>[];
+                        final scores = <String>[];
+                        for (final item in state.streaming!.items!) {
+                          for (final offer in item.offers ?? []) {
+                            final name = offer.providerName;
+                            if (name != null && seen.add(name)) names.add(name);
+                          }
+                          for (final s in item.scoring ?? []) {
+                            if (s.providerType == 'metacritic:score:' &&
+                                s.value != null)
+                              scores.add('Metacritic: ${s.value}');
+                            if (s.providerType == 'imdb:score' &&
+                                s.value != null) scores.add('IMDb: ${s.value}');
+                          }
+                        }
+                        return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(names.isEmpty
+                                  ? 'No providers found'
+                                  : names.join(', ')),
+                              if (scores.isNotEmpty) Text(scores.join('  ')),
+                            ]);
+                      }),
+                    ],
                     if (isTv && seasons.isNotEmpty) ...[
                       const SizedBox(height: 16),
-                      Text('Seasons', style: Theme.of(context).textTheme.titleLarge),
+                      Text('Seasons',
+                          style: Theme.of(context).textTheme.titleLarge),
                       SizedBox(
-                        height: 140,
+                        height: 160,
                         child: ListView.builder(
                           scrollDirection: Axis.horizontal,
                           itemCount: seasons.length + 1,
@@ -99,8 +184,7 @@ class DetailsView2 extends StatelessWidget {
                             return GestureDetector(
                               onTap: () => context
                                   .read<ShowdetailsCubit>()
-                                  .selectSeason(
-                                      season.seasonNumber ?? 0),
+                                  .selectSeason(season.seasonNumber ?? 0),
                               child: Padding(
                                 padding: const EdgeInsets.all(12),
                                 child: Column(
@@ -114,7 +198,8 @@ class DetailsView2 extends StatelessWidget {
                                         fit: BoxFit.cover,
                                       ),
                                     Text('Season ${season.seasonNumber ?? ''}'),
-                                    Text('${season.episodeCount ?? 0} episodes'),
+                                    Text(
+                                        '${season.episodeCount ?? 0} episodes'),
                                   ],
                                 ),
                               ),
@@ -169,6 +254,18 @@ class DetailsView2 extends StatelessWidget {
   }
 
   Widget _bingeCard(ShowdetailsState state, String? poster) {
-    return const SizedBox.shrink();
+    if (poster == null || poster.isEmpty) {
+      return const SizedBox(
+          height: 200, child: Center(child: Text('No poster available')));
+    }
+    return SizedBox(
+      height: 200,
+      child: Image.network(
+        CalculatorUtils.posterUrl(poster, large: true),
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => const SizedBox(
+            height: 200, child: Center(child: Text('No poster available'))),
+      ),
+    );
   }
 }

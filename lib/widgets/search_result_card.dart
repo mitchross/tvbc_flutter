@@ -17,11 +17,13 @@ class SearchResultCard extends StatelessWidget {
         if (path != null)
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
-            child: Image.network(
-              CalculatorUtils.posterUrl(path),
-              height: 160,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => const SizedBox(height: 160),
+            child: AspectRatio(
+              aspectRatio: 2 / 3,
+              child: Image.network(
+                CalculatorUtils.posterUrl(path),
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const SizedBox(),
+              ),
             ),
           ),
         Padding(

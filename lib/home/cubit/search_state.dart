@@ -1,10 +1,10 @@
 part of 'search_cubit.dart';
 
-enum SearchStatus { loading, success, failure }
+enum SearchStatus { initial, loading, success, failure }
 
 class SearchState extends Equatable {
   const SearchState({
-    this.status = SearchStatus.loading,
+    this.status = SearchStatus.initial,
     this.searchType = SearchType.tv,
     this.searchResults,
     this.searchTerm,

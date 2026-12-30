@@ -5,8 +5,7 @@ import 'package:tvbc_repository/tvbc_repository.dart';
 /// All functions are pure and take the already-parsed models.
 class CalculatorUtils {
   static const String baseImagePath = 'https://image.tmdb.org/t/p/w500';
-  static const String baseImagePathLarge =
-      'https://image.tmdb.org/t/p/w1280';
+  static const String baseImagePathLarge = 'https://image.tmdb.org/t/p/w1280';
 
   static String posterUrl(String? path, {bool large = false}) {
     if (path == null || path.isEmpty) return '';
@@ -76,5 +75,35 @@ class CalculatorUtils {
   }
 
   static String firstGenre(TvShowDetails details) =>
-      details.genres?.isNotEmpty == true ? details.genres!.first.name ?? '' : '';
+      details.genres?.isNotEmpty == true
+          ? details.genres!.first.name ?? ''
+          : '';
+
+  static String firstGenreForMovie(MovieDetails details) =>
+      details.genres?.isNotEmpty == true
+          ? details.genres!.first.name ?? ''
+          : '';
+
+  /// Kotlin `calcFineTuneTime`: commercial presets (30->22, 60->45),
+  /// then subtract opening+closing credits per episode, floor at 0.
+  static String fineTuneBingeTime({
+    required int totalEpisodes,
+    required int runtime,
+    required int openingCreditTime,
+    required int closingCreditTime,
+    required bool hasCommercials,
+  }) {
+    var perEpisode = runtime;
+    if (hasCommercials) {
+      if (perEpisode == 30) perEpisode = 22;
+      if (perEpisode == 60) perEpisode = 45;
+    }
+    final adjusted = perEpisode - (openingCreditTime + closingCreditTime);
+    return convertToDaysHoursMins(
+        adjusted.clamp(0, 1 << 30) * totalEpisodes.clamp(0, 1 << 30));
+  }
+
+  /// Regular (non-specials) seasons only, preserving actual season numbers.
+  static List<Season> regularSeasons(TvShowDetails details) =>
+      (details.seasons ?? []).where((s) => (s.seasonNumber ?? 0) != 0).toList();
 }

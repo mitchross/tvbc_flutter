@@ -14,6 +14,10 @@ class ShowdetailsState extends Equatable {
     this.bingeTime,
     this.episodeCount,
     this.runtime,
+    this.fineTuneBingeTime,
+    this.hasCommercials = false,
+    this.openingCreditTime = 0,
+    this.closingCreditTime = 0,
   });
 
   final DetailsStatus status;
@@ -26,6 +30,10 @@ class ShowdetailsState extends Equatable {
   final String? bingeTime;
   final int? episodeCount;
   final int? runtime;
+  final String? fineTuneBingeTime;
+  final bool hasCommercials;
+  final int openingCreditTime;
+  final int closingCreditTime;
 
   @override
   List<Object?> get props => [
@@ -39,6 +47,10 @@ class ShowdetailsState extends Equatable {
         bingeTime,
         episodeCount,
         runtime,
+        fineTuneBingeTime,
+        hasCommercials,
+        openingCreditTime,
+        closingCreditTime,
       ];
 
   ShowdetailsState copyWith({
@@ -52,6 +64,10 @@ class ShowdetailsState extends Equatable {
     String? bingeTime,
     int? episodeCount,
     int? runtime,
+    String? fineTuneBingeTime,
+    bool? hasCommercials,
+    int? openingCreditTime,
+    int? closingCreditTime,
   }) {
     return ShowdetailsState(
       status: status ?? this.status,
@@ -64,6 +80,10 @@ class ShowdetailsState extends Equatable {
       bingeTime: bingeTime ?? this.bingeTime,
       episodeCount: episodeCount ?? this.episodeCount,
       runtime: runtime ?? this.runtime,
+      fineTuneBingeTime: fineTuneBingeTime ?? this.fineTuneBingeTime,
+      hasCommercials: hasCommercials ?? this.hasCommercials,
+      openingCreditTime: openingCreditTime ?? this.openingCreditTime,
+      closingCreditTime: closingCreditTime ?? this.closingCreditTime,
     );
   }
 }

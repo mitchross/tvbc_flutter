@@ -7,7 +7,8 @@ import '../calculator_utils.dart';
 part 'showdetails_state.dart';
 
 class ShowdetailsCubit extends Cubit<ShowdetailsState> {
-  ShowdetailsCubit(this._repository, {required this.id, required this.searchType})
+  ShowdetailsCubit(this._repository,
+      {required this.id, required this.searchType})
       : super(ShowdetailsState(searchType: searchType));
 
   final TvbcRepository _repository;
@@ -24,11 +25,13 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
         ]);
         final details = results[0] as TvShowDetails?;
         if (details == null) throw Exception('No details');
+        final streaming = await _fetchStreamingFor(details.name);
         emit(ShowdetailsState(
           status: DetailsStatus.success,
           searchType: SearchType.tv,
           tvDetails: details,
           cast: results[1] as CastResponse?,
+          streaming: streaming,
           bingeTime: CalculatorUtils.totalBingeTime(details),
           episodeCount: CalculatorUtils.totalEpisodeCount(details),
           runtime: CalculatorUtils.averageRuntime(details.episodeRunTime),
@@ -40,18 +43,71 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
         ]);
         final details = results[0] as MovieDetails?;
         if (details == null) throw Exception('No details');
+        final streaming = await _fetchStreamingFor(details.title);
         emit(ShowdetailsState(
           status: DetailsStatus.success,
           searchType: SearchType.movie,
           movieDetails: details,
           cast: results[1] as CastResponse?,
+          streaming: streaming,
           bingeTime: CalculatorUtils.movieBingeTime(details),
           runtime: details.runtime,
         ));
       }
     } on Exception {
-      emit(ShowdetailsState(status: DetailsStatus.failure, searchType: searchType));
+      emit(ShowdetailsState(
+          status: DetailsStatus.failure, searchType: searchType));
     }
+  }
+
+  Future<JustWatchResponse?> _fetchStreamingFor(String? title) async {
+    if (title == null || title.isEmpty) return null;
+    try {
+      final response = await _repository.getStreamingSources(title);
+      if (response == null || response.items == null) return null;
+      final matched = response.items!
+          .where((item) =>
+              item.title?.toLowerCase().contains(title.toLowerCase()) == true)
+          .toList();
+      if (matched.isEmpty) return null;
+      return JustWatchResponse(items: matched);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void applyFineTune({
+    required bool hasCommercials,
+    required int openingCreditTime,
+    required int closingCreditTime,
+  }) {
+    final state = this.state;
+    if (state.tvDetails == null || state.runtime == null) return;
+    final episodes = state.selectedSeason == 0
+        ? CalculatorUtils.totalEpisodeCount(state.tvDetails!)
+        : CalculatorUtils.episodeCountForSeason(
+            state.tvDetails!, state.selectedSeason);
+    emit(state.copyWith(
+      hasCommercials: hasCommercials,
+      openingCreditTime: openingCreditTime,
+      closingCreditTime: closingCreditTime,
+      fineTuneBingeTime: CalculatorUtils.fineTuneBingeTime(
+        totalEpisodes: episodes,
+        runtime: state.runtime!,
+        openingCreditTime: openingCreditTime,
+        closingCreditTime: closingCreditTime,
+        hasCommercials: hasCommercials,
+      ),
+    ));
+  }
+
+  void resetFineTune() {
+    emit(state.copyWith(
+      hasCommercials: false,
+      openingCreditTime: 0,
+      closingCreditTime: 0,
+      fineTuneBingeTime: null,
+    ));
   }
 
   void selectSeason(int seasonNumber) {
@@ -65,7 +121,8 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
     } else {
       emit(state.copyWith(
         selectedSeason: seasonNumber,
-        bingeTime: CalculatorUtils.seasonBingeTime(state.tvDetails!, seasonNumber),
+        bingeTime:
+            CalculatorUtils.seasonBingeTime(state.tvDetails!, seasonNumber),
         episodeCount: CalculatorUtils.episodeCountForSeason(
             state.tvDetails!, seasonNumber),
       ));

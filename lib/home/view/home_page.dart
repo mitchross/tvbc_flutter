@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tvbc_repository/tvbc_repository.dart';
 
@@ -15,7 +16,15 @@ class HomePage extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
           child: BlocProvider(
-            create: (_) => SearchCubit(context.read<TvbcRepository>()),
+            create: (_) {
+              final cubit = SearchCubit(context.read<TvbcRepository>());
+              const channel =
+                  MethodChannel('com.example.tvbc_flutter/search_intent');
+              channel.invokeMethod<String>('getInitialQuery').then((query) {
+                if (query != null && query.isNotEmpty) cubit.search(query);
+              });
+              return cubit;
+            },
             child: const HomeView(),
           ),
         ),

@@ -1,3 +1,5 @@
+import '../common/genre.dart';
+
 class MovieDetails {
   const MovieDetails({
     this.backdropPath,
@@ -13,7 +15,7 @@ class MovieDetails {
   });
 
   final String? backdropPath;
-  final List<dynamic>? genres;
+  final List<Genre>? genres;
   final int? id;
   final String? overview;
   final String? posterPath;
@@ -33,5 +35,8 @@ class MovieDetails {
         title: json['title'] as String?,
         voteAverage: (json['vote_average'] as num?)?.toDouble(),
         voteCount: json['vote_count'] as int?,
+        genres: (json['genres'] as List?)
+            ?.map((e) => Genre.fromJson(e as Map<String, dynamic>))
+            .toList(),
       );
 }

@@ -11,44 +11,67 @@ class SearchCubit extends Cubit<SearchState> {
 
   final TvbcRepository _repository;
   String _lastTerm = '';
+  int _requestId = 0;
 
   Future<void> search(String term, {SearchType? type}) async {
     final searchType = type ?? state.searchType;
+    if (term.trim().isEmpty) {
+      _requestId++;
+      _lastTerm = '';
+      emit(
+          state.copyWith(status: SearchStatus.initial, searchType: searchType));
+      return;
+    }
+    final requestId = ++_requestId;
     _lastTerm = term;
     emit(state.copyWith(status: SearchStatus.loading, searchType: searchType));
     try {
       if (searchType == SearchType.tv) {
         final r = await _repository.searchTVShows(term);
+        if (requestId != _requestId) return;
         emit(state.copyWith(
           status: SearchStatus.success,
-          searchResults: (r.results ?? []).map((e) => SearchResult(
-                imageLink: e.posterPath,
-                title: e.title,
-                score: e.voteAverage,
-                id: e.id?.toString(),
-                searchType: SearchType.tv,
-              )).toList(),
+          searchResults: (r.results ?? [])
+              .map((e) => SearchResult(
+                    imageLink: e.posterPath,
+                    title: e.title,
+                    score: e.voteAverage,
+                    id: e.id?.toString(),
+                    searchType: SearchType.tv,
+                  ))
+              .toList(),
         ));
       } else {
         final r = await _repository.searchMovies(term);
+        if (requestId != _requestId) return;
         emit(state.copyWith(
           status: SearchStatus.success,
-          searchResults: (r.results ?? []).map((e) => SearchResult(
-                imageLink: e.posterPath,
-                title: e.title,
-                score: e.voteAverage,
-                id: e.id?.toString(),
-                searchType: SearchType.movie,
-              )).toList(),
+          searchResults: (r.results ?? [])
+              .map((e) => SearchResult(
+                    imageLink: e.posterPath,
+                    title: e.title,
+                    score: e.voteAverage,
+                    id: e.id?.toString(),
+                    searchType: SearchType.movie,
+                  ))
+              .toList(),
         ));
       }
     } on Exception {
-      emit(state.copyWith(status: SearchStatus.failure));
+      if (requestId == _requestId)
+        emit(state.copyWith(status: SearchStatus.failure));
     }
   }
 
   void setType(SearchType type) {
-    emit(state.copyWith(searchType: type));
-    if (_lastTerm.isNotEmpty) search(_lastTerm, type: type);
+    if (_lastTerm.isEmpty) {
+      emit(state.copyWith(status: SearchStatus.initial, searchType: type));
+      return;
+    }
+    search(_lastTerm, type: type);
+  }
+
+  void retry() {
+    if (_lastTerm.isNotEmpty) search(_lastTerm);
   }
 }
