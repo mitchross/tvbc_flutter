@@ -1,26 +1,54 @@
 import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
-import 'package:tvbc_flutter/home/models/search_result.dart';
 import 'package:tvbc_repository/tvbc_repository.dart';
+
+import '../models/search_result.dart';
+
 part 'search_state.dart';
 
 class SearchCubit extends Cubit<SearchState> {
-  SearchCubit(this._tvbcRepository) : super(const SearchState.loading(searchTerm: "lost"));
+  SearchCubit(this._repository) : super(const SearchState());
 
-  final TvbcRepository _tvbcRepository;
+  final TvbcRepository _repository;
+  String _lastTerm = '';
 
-  Future<void> getTVSearchResults({required String searchTerm}) async {
-    emit(SearchState.loading(searchTerm: searchTerm));
+  Future<void> search(String term, {SearchType? type}) async {
+    final searchType = type ?? state.searchType;
+    _lastTerm = term;
+    emit(state.copyWith(status: SearchStatus.loading, searchType: searchType));
     try {
-      //todo clean up
-      final apiResults = await _tvbcRepository.searchTVShows(searchTerm);
-      final searchResults = apiResults.results!
-          .map((e) => SearchResult(e.posterPath, e.name, e.voteAverage, e.id.toString()))
-          .toList();
-      emit(SearchState.success(
-          searchTerm: searchTerm, searchResults: searchResults));
+      if (searchType == SearchType.tv) {
+        final r = await _repository.searchTVShows(term);
+        emit(state.copyWith(
+          status: SearchStatus.success,
+          searchResults: (r.results ?? []).map((e) => SearchResult(
+                imageLink: e.posterPath,
+                title: e.title,
+                score: e.voteAverage,
+                id: e.id?.toString(),
+                searchType: SearchType.tv,
+              )).toList(),
+        ));
+      } else {
+        final r = await _repository.searchMovies(term);
+        emit(state.copyWith(
+          status: SearchStatus.success,
+          searchResults: (r.results ?? []).map((e) => SearchResult(
+                imageLink: e.posterPath,
+                title: e.title,
+                score: e.voteAverage,
+                id: e.id?.toString(),
+                searchType: SearchType.movie,
+              )).toList(),
+        ));
+      }
     } on Exception {
-      emit(const SearchState.failure());
+      emit(state.copyWith(status: SearchStatus.failure));
     }
+  }
+
+  void setType(SearchType type) {
+    emit(state.copyWith(searchType: type));
+    if (_lastTerm.isNotEmpty) search(_lastTerm, type: type);
   }
 }

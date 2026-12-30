@@ -1,46 +1,37 @@
-
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:tvbc_flutter/home/models/search_result.dart';
+
+import '../details/calculator_utils.dart';
+import '../home/models/search_result.dart';
 
 class SearchResultCard extends StatelessWidget {
-  final SearchResult? searchResult;
-  final String imageBaseUrl = "https://image.tmdb.org/t/p/w500/";
+  const SearchResultCard({super.key, this.searchResult});
 
-  const SearchResultCard({Key? key, this.searchResult}) : super(key: key);
+  final SearchResult? searchResult;
 
   @override
   Widget build(BuildContext context) {
-
-    final String imageUrl = imageBaseUrl + ( searchResult!.imageLink !=null ?searchResult!.imageLink! : "");
-
-
+    final path = searchResult?.imageLink;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Flexible(
-          flex: 1,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(4.0),
-            child:  FadeInImage.assetNetwork(
-              image: imageUrl,
-              placeholder: 'assets/images/circular_progress_indicator.gif',
-             
+        if (path != null)
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: Image.network(
+              CalculatorUtils.posterUrl(path),
+              height: 160,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const SizedBox(height: 160),
             ),
           ),
-        ),
         Padding(
-          padding: EdgeInsets.fromLTRB(16, 12, 16, 8),
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
           child: Column(
-            children: <Widget>[
-             Text(
-                searchResult!.title!,
-              ),
-             
-              SizedBox(
-                height: 8,
-              ),
-              Text("Score: " + searchResult!.score.toString())
+            children: [
+              Text(searchResult?.title ?? '',
+                  maxLines: 2, overflow: TextOverflow.ellipsis),
+              if (searchResult?.score != null)
+                Text('Score: ${searchResult!.score!.toStringAsFixed(1)}'),
             ],
           ),
         ),

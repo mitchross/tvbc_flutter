@@ -1,118 +1,90 @@
-import 'package:flutter/material.dart';
-import 'package:shimmer/shimmer.dart';
-import 'package:tvbc_flutter/details/view/details_page.dart';
-import 'package:tvbc_flutter/home/cubit/search_cubit.dart';
+import 'package:flutter/material.dart' hide SearchBar;
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:tvbc_flutter/home/models/search_result.dart';
+import 'package:tvbc_repository/tvbc_repository.dart';
 
-import 'package:tvbc_flutter/widgets/search_bar.dart';
-import 'package:tvbc_flutter/widgets/search_result_card.dart';
+import '../../details/view/details_page.dart';
+import '../../widgets/search_bar.dart';
+import '../../widgets/search_result_card.dart';
+import '../cubit/search_cubit.dart';
 
 class HomeView extends StatelessWidget {
+  const HomeView({super.key});
+
   @override
   Widget build(BuildContext context) {
     return Column(
-      mainAxisSize: MainAxisSize.min,
       children: [
         Padding(
-          padding: EdgeInsets.all(15),
+          padding: const EdgeInsets.all(15),
           child: SearchBar(
-            onSubmitted: (value) {
-              context.read<SearchCubit>().getTVSearchResults(searchTerm: value);
+            onSubmitted: (value) => context
+                .read<SearchCubit>()
+                .search(value, type: context.read<SearchCubit>().state.searchType),
+          ),
+        ),
+        BlocBuilder<SearchCubit, SearchState>(
+          buildWhen: (p, c) => p.searchType != c.searchType,
+          builder: (context, state) => Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              ChoiceChip(
+                label: const Text('TV'),
+                selected: state.searchType == SearchType.tv,
+                onSelected: (_) =>
+                    context.read<SearchCubit>().setType(SearchType.tv),
+              ),
+              const SizedBox(width: 12),
+              ChoiceChip(
+                label: const Text('Movies'),
+                selected: state.searchType == SearchType.movie,
+                onSelected: (_) =>
+                    context.read<SearchCubit>().setType(SearchType.movie),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: BlocBuilder<SearchCubit, SearchState>(
+            builder: (context, state) {
+              switch (state.status) {
+                case SearchStatus.loading:
+                  return const Center(child: CircularProgressIndicator());
+                case SearchStatus.failure:
+                  return const Center(
+                      child: Icon(Icons.warning, color: Colors.redAccent));
+                case SearchStatus.success:
+                  final results = state.searchResults ?? [];
+                  if (results.isEmpty) {
+                    return const Center(child: Text('No results'));
+                  }
+                  return GridView.builder(
+                    padding: const EdgeInsets.all(8),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 3,
+                      childAspectRatio: 0.7,
+                      mainAxisSpacing: 8,
+                      crossAxisSpacing: 8,
+                    ),
+                    itemCount: results.length,
+                    itemBuilder: (context, index) {
+                      final result = results[index];
+                      return GestureDetector(
+                        onTap: () => Navigator.of(context).push(
+                          DetailsPage.route(
+                            id: result.id!,
+                            type: result.searchType,
+                          ),
+                        ),
+                        child: SearchResultCard(searchResult: result),
+                      );
+                    },
+                  );
+              }
             },
           ),
         ),
-        Row(
-          children: [
-            TextButton(onPressed: null, child: Text("TV")),
-            TextButton(onPressed: null, child: Text("Movies"))
-          ],
-        ),
-        Flexible(
-            child: Align(
-                alignment: Alignment.bottomCenter,
-                child: BlocBuilder<SearchCubit, SearchState>(
-                  buildWhen: (previous, current) =>
-                      previous.status != current.status,
-                  builder: (context, state) {
-                    switch (state.status) {
-                      case SearchStatus.loading:
-                        return const _SearchLoading();
-                      case SearchStatus.success:
-                        return _SearchSuccess(
-                            searchResults: state.searchResults);
-                      default:
-                        return const _SearchFailure();
-                    }
-                  },
-                )))
       ],
-    );
-  }
-}
-
-class _SearchSuccess extends StatelessWidget {
-  const _SearchSuccess({Key? key, this.searchResults}) : super(key: key);
-
-  final List<SearchResult>? searchResults;
-
-  @override
-  Widget build(BuildContext context) {
-    var size = MediaQuery.of(context).size;
-    final double itemHeight = (size.height);
-    final double itemWidth = (size.width);
-
-    return GridView.builder(
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        childAspectRatio: itemWidth / itemHeight,
-        mainAxisSpacing: 2,
-        crossAxisSpacing: 12,
-        crossAxisCount: 3,
-      ),
-      itemCount: searchResults!.length,
-      itemBuilder: (context, index) {
-        final searchResult = searchResults![index];
-
-        return GestureDetector(
-            child: SearchResultCard(searchResult: searchResult),
-            onTap: () {
-              Navigator.of(context)
-                  .push<void>(DetailsPage.route(id: searchResult.id!));
-            });
-      },
-    );
-  }
-}
-
-class _SearchLoading extends StatelessWidget {
-  const _SearchLoading({Key? key}) : super(key: key);
-
-  @override
-  Widget build(BuildContext context) {
-    return Shimmer.fromColors(
-      key: const Key('synonyms_loading_shimmer'),
-      baseColor: Colors.grey[300]!,
-      highlightColor: Colors.grey[100]!,
-      enabled: true,
-      child: Column(
-        children: [
-          Container(height: 48.0, color: Colors.white),
-          const SizedBox(height: 16),
-          Container(height: 300.0, color: Colors.white),
-        ],
-      ),
-    );
-  }
-}
-
-class _SearchFailure extends StatelessWidget {
-  const _SearchFailure({Key? key}) : super(key: key);
-
-  @override
-  Widget build(BuildContext context) {
-    return const Center(
-      key: Key('search_failure'),
-      child: Icon(Icons.warning, color: Colors.redAccent),
     );
   }
 }

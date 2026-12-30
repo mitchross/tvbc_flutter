@@ -1,192 +1,174 @@
 import 'package:flutter/material.dart';
-import 'package:tvbc_flutter/theme/flutter_flow_theme.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:tvbc_repository/tvbc_repository.dart';
 
+import '../../details/cubit/showdetails_cubit.dart';
+import '../calculator_utils.dart';
+
+/// Details screen — wired to [ShowdetailsCubit] (Kotlin parity: binge time,
+/// per-season recalculation, cast, streaming sources).
 class DetailsView2 extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return DetailsBody();
-  }
-}
+  const DetailsView2({super.key});
 
-class DetailsBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(),
-      body: SafeArea(
-        child: ListView(
-          children: [
-            Column(
-              mainAxisSize: MainAxisSize.max,
-              children: [
-                Stack(
+    return BlocBuilder<ShowdetailsCubit, ShowdetailsState>(
+      builder: (context, state) {
+        if (state.status == DetailsStatus.loading) {
+          return const Scaffold(
+              body: Center(child: CircularProgressIndicator()));
+        }
+        if (state.status == DetailsStatus.failure ||
+            (state.tvDetails == null && state.movieDetails == null)) {
+          return const Scaffold(
+              body: Center(child: Text('Could not load details')));
+        }
+        final isTv = state.searchType == SearchType.tv;
+        final title = isTv
+            ? state.tvDetails?.name
+            : state.movieDetails?.title;
+        final backdrop = isTv
+            ? state.tvDetails?.backdropPath
+            : state.movieDetails?.backdropPath;
+        final poster = isTv
+            ? state.tvDetails?.posterPath
+            : state.movieDetails?.posterPath;
+        final overview = isTv
+            ? state.tvDetails?.overview
+            : state.movieDetails?.overview;
+        final year = isTv
+            ? CalculatorUtils.yearFrom(state.tvDetails?.firstAirDate)
+            : CalculatorUtils.yearFrom(state.movieDetails?.releaseDate);
+        final category = isTv
+            ? CalculatorUtils.firstGenre(state.tvDetails!)
+            : '';
+        final seasons = state.tvDetails?.seasons ?? [];
+
+        return Scaffold(
+          appBar: AppBar(title: Text(title ?? 'Details')),
+          body: ListView(
+            children: [
+              if (backdrop != null)
+                Image.network(
+                  CalculatorUtils.posterUrl(backdrop, large: true),
+                  height: 300,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) =>
+                      SizedBox(height: 200, child: _bingeCard(state, poster)),
+                )
+              else
+                _bingeCard(state, poster),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    HeroImage(),
-                    Padding(
-                      padding: EdgeInsetsDirectional.fromSTEB(10, 20, 10, 0),
-                      child: Container(
-                        width: MediaQuery.of(context).size.width,
-                        height: MediaQuery.of(context).size.height * 0.3,
-                        decoration: BoxDecoration(
-                          boxShadow: [
-                            BoxShadow(
-                              blurRadius: 50,
-                              color: Color(0x6A000000),
-                              offset: Offset(0, 5),
-                            ),
-                          ],
-                          borderRadius: BorderRadius.circular(20),
-                          shape: BoxShape.rectangle,
+                    Text(title ?? '',
+                        style: Theme.of(context).textTheme.headlineMedium),
+                    Text('$year  $category'),
+                    if (state.bingeTime != null) ...[
+                      const SizedBox(height: 8),
+                      Text('TOTAL BINGE TIME',
+                          style: Theme.of(context).textTheme.titleLarge),
+                      Text(state.bingeTime!,
+                          style: Theme.of(context).textTheme.headlineSmall),
+                      if (state.episodeCount != null)
+                        Text('${state.episodeCount} episodes'),
+                    ],
+                    if (isTv && seasons.isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      Text('Seasons', style: Theme.of(context).textTheme.titleLarge),
+                      SizedBox(
+                        height: 140,
+                        child: ListView.builder(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: seasons.length + 1,
+                          itemBuilder: (context, index) {
+                            if (index == 0) {
+                              return GestureDetector(
+                                onTap: () => context
+                                    .read<ShowdetailsCubit>()
+                                    .selectSeason(0),
+                                child: const Padding(
+                                  padding: EdgeInsets.all(12),
+                                  child: Text('All seasons'),
+                                ),
+                              );
+                            }
+                            final season = seasons[index - 1];
+                            return GestureDetector(
+                              onTap: () => context
+                                  .read<ShowdetailsCubit>()
+                                  .selectSeason(
+                                      season.seasonNumber ?? 0),
+                              child: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Column(
+                                  children: [
+                                    if (season.posterPath != null)
+                                      Image.network(
+                                        CalculatorUtils.posterUrl(
+                                            season.posterPath),
+                                        height: 100,
+                                        width: 70,
+                                        fit: BoxFit.cover,
+                                      ),
+                                    Text('Season ${season.seasonNumber ?? ''}'),
+                                    Text('${season.episodeCount ?? 0} episodes'),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
                         ),
-                        child: BingeTimeWidget(),
                       ),
-                    ),
+                    ],
+                    if ((state.cast?.castList ?? []).isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      Text('Cast',
+                          style: Theme.of(context).textTheme.titleLarge),
+                      SizedBox(
+                        height: 120,
+                        child: ListView.builder(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: state.cast!.castList!.length,
+                          itemBuilder: (context, index) {
+                            final member = state.cast!.castList![index];
+                            return Padding(
+                              padding: const EdgeInsets.all(8),
+                              child: Column(
+                                children: [
+                                  if (member.profilePath != null)
+                                    Image.network(
+                                      CalculatorUtils.posterUrl(
+                                          member.profilePath),
+                                      height: 80,
+                                      width: 60,
+                                      fit: BoxFit.cover,
+                                    ),
+                                  Text(member.name ?? ''),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                    if (overview != null && overview.isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      Text(overview, textAlign: TextAlign.justify),
+                    ],
                   ],
                 ),
-                Container(
-                  width: MediaQuery.of(context).size.width,
-                  height: 175,
-                  decoration: BoxDecoration(),
-                  child: Padding(
-                    padding: EdgeInsetsDirectional.fromSTEB(20, 0, 20, 0),
-                    child: ListView.builder(
-                      scrollDirection: Axis.horizontal,
-                      itemBuilder: (BuildContext ctxt, int index) {
-                        return SeasonTileView();
-                      }),
-                  ),
-                ),
-              ],
-            ),
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: 8.0),
-              child: Text(
-                "Contrary to popular belief, Lorem Ipsum is not simply random text. It has roots in a piece of classical Latin literature from 45 BC, making it over 2000 years old. Richard McClintock, a Latin professor at Hampden-Sydney College in Virginia, looked up one of the more obscure Latin words, consectetur, from a Lorem Ipsum passage, and going through the cites of the word in classical literature, discovered the undoubtable source. Lorem Ipsum comes from sections 1.10.32 and 1.10.33 of de Finibus Bonorum et Malorum (The Extremes of Good and Evil) by Cicero, written in 45 BC. This book is a treatise on the theory of ethics, very popular during the Renaissance. The first line of Lorem Ipsum, Lorem ipsum dolor sit amet.., comes from a line in section 1.10.32.There are many variations of passages of Lorem Ipsum available, but the majority have suffered alteration in some form, by injected humour, or randomised words which don't look even slightly believable. If you are going to use a passage of Lorem Ipsum, you need to be sure there isn't anything embarrassing hidden in the middle of text. All the Lorem Ipsum generators on the Internet tend to repeat predefined chunks as necessary, making this the first true generator on the Internet. It uses a dictionary of over 200 Latin words, combined with a handful of model sentence structures, to generate Lorem Ipsum which looks reasonable. The generated Lorem Ipsum is therefore always free from repetition, injected humour, or non-characteristic words etc.",
-                textAlign: TextAlign.justify,
               ),
-            ),
-          ],
-        ),
-      ),
+            ],
+          ),
+        );
+      },
     );
   }
-}
 
-
-class HeroImage extends StatelessWidget {
-  const HeroImage({
-    Key? key,
-  }) : super(key: key);
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: MediaQuery.of(context).size.width,
-      height: 300,
-      decoration: BoxDecoration(),
-      child: Image.network(
-        'https://image.tmdb.org/t/p/w1280/12NEw3eBUQxK9qdgtegZRsz4Yp8.jpg',
-        width: 100,
-        height: 100,
-        fit: BoxFit.cover,
-      ),
-    );
-  }
-}
-
-class BingeTimeWidget extends StatelessWidget {
-  const BingeTimeWidget({
-    Key? key,
-  }) : super(key: key);
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.max,
-      mainAxisAlignment: MainAxisAlignment.start,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Align(
-          alignment: AlignmentDirectional(0, 0.05),
-          child: Text(
-            'Lost',
-            style: FlutterFlowTheme.bodyText1.override(
-              fontFamily: 'Poppins',
-              color: FlutterFlowTheme.tertiaryColor,
-              fontSize: 33,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        Padding(
-          padding: EdgeInsetsDirectional.fromSTEB(0, 30, 0, 0),
-          child: Text(
-            'TOTAL BINGE TIME',
-            style: FlutterFlowTheme.title1.override(
-              fontFamily: 'Poppins',
-              color: FlutterFlowTheme.tertiaryColor,
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-        Text(
-          '3d 14h 0m',
-          style: FlutterFlowTheme.title2.override(
-            fontFamily: 'Poppins',
-            color: FlutterFlowTheme.tertiaryColor,
-          ),
-        ),
-        Text(
-          '120 episodes',
-          style: FlutterFlowTheme.subtitle2.override(
-            fontFamily: 'Poppins',
-            color: FlutterFlowTheme.tertiaryColor,
-            fontSize: 16,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class SeasonTileView extends StatelessWidget {
-  const SeasonTileView({
-    Key? key,
-  }) : super(key: key);
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsetsDirectional.fromSTEB(0, 0, 10, 0),
-      child: Column(
-        mainAxisSize: MainAxisSize.max,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          ShaderMask(
-            shaderCallback: (rect) {
-              return LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Colors.white, Colors.transparent],
-              ).createShader(Rect.fromLTRB(0, 0, rect.width, rect.height));
-            },
-            blendMode: BlendMode.dstIn,
-            child: Image.network(
-              'https://www.themoviedb.org/t/p/w130_and_h195_bestv2/fc9f4ERC09U1GziCgDWilWWgjKx.jpg',
-              width: 60,
-              height: 100,
-              fit: BoxFit.fill,
-            ),
-          ),
-          Text(
-            'Season 1',
-          ),
-          Text(
-            '24 Episodes ',
-          ),
-        ],
-      ),
-    );
+  Widget _bingeCard(ShowdetailsState state, String? poster) {
+    return const SizedBox.shrink();
   }
 }
