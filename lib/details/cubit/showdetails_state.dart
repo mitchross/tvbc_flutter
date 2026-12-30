@@ -14,6 +14,8 @@ class ShowdetailsState extends Equatable {
     this.bingeTime,
     this.episodeCount,
     this.runtime,
+    this.seasonTotals = const {},
+    this.totalMinutes,
     this.fineTuneBingeTime,
     this.hasCommercials = false,
     this.openingCreditTime = 0,
@@ -25,11 +27,13 @@ class ShowdetailsState extends Equatable {
   final TvShowDetails? tvDetails;
   final MovieDetails? movieDetails;
   final CastResponse? cast;
-  final JustWatchResponse? streaming;
+  final WatchProviders? streaming;
   final int selectedSeason;
   final String? bingeTime;
   final int? episodeCount;
   final int? runtime;
+  final Map<int, int> seasonTotals;
+  final int? totalMinutes;
   final String? fineTuneBingeTime;
   final bool hasCommercials;
   final int openingCreditTime;
@@ -47,6 +51,8 @@ class ShowdetailsState extends Equatable {
         bingeTime,
         episodeCount,
         runtime,
+        seasonTotals,
+        totalMinutes,
         fineTuneBingeTime,
         hasCommercials,
         openingCreditTime,
@@ -59,11 +65,13 @@ class ShowdetailsState extends Equatable {
     TvShowDetails? tvDetails,
     MovieDetails? movieDetails,
     CastResponse? cast,
-    JustWatchResponse? streaming,
+    WatchProviders? streaming,
     int? selectedSeason,
     String? bingeTime,
     int? episodeCount,
     int? runtime,
+    Map<int, int>? seasonTotals,
+    int? totalMinutes,
     String? fineTuneBingeTime,
     bool? hasCommercials,
     int? openingCreditTime,
@@ -80,6 +88,8 @@ class ShowdetailsState extends Equatable {
       bingeTime: bingeTime ?? this.bingeTime,
       episodeCount: episodeCount ?? this.episodeCount,
       runtime: runtime ?? this.runtime,
+      seasonTotals: seasonTotals ?? this.seasonTotals,
+      totalMinutes: totalMinutes ?? this.totalMinutes,
       fineTuneBingeTime: fineTuneBingeTime ?? this.fineTuneBingeTime,
       hasCommercials: hasCommercials ?? this.hasCommercials,
       openingCreditTime: openingCreditTime ?? this.openingCreditTime,

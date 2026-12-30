@@ -25,16 +25,39 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
         ]);
         final details = results[0] as TvShowDetails?;
         if (details == null) throw Exception('No details');
-        final streaming = await _fetchStreamingFor(details.name);
+        final providers = await _fetchProviders();
+        // Fetch every regular season with bounded concurrency (2 at a time).
+        final seasonNumbers =
+            CalculatorUtils.regularSeasons(details).map((s) => s.seasonNumber!).toList();
+        final seasonDetails = <SeasonDetails>[];
+        for (var i = 0; i < seasonNumbers.length; i += 2) {
+          final batch = seasonNumbers.skip(i).take(2).toList();
+          final fetched = await Future.wait(batch.map((n) async {
+            try {
+              return await _repository.getSeasonDetails(id, n);
+            } catch (_) {
+              return null;
+            }
+          }).toList());
+          seasonDetails.addAll(fetched.whereType<SeasonDetails>());
+        }
+        final totals = <int, int>{};
+        for (final s in seasonDetails) {
+          totals[s.seasonNumber!] = CalculatorUtils.seasonMinutes(s);
+        }
+        final totalMinutes = CalculatorUtils.totalMinutesFromSeasons(seasonDetails);
+        final average = CalculatorUtils.averageFromSeasons(seasonDetails);
         emit(ShowdetailsState(
           status: DetailsStatus.success,
           searchType: SearchType.tv,
           tvDetails: details,
           cast: results[1] as CastResponse?,
-          streaming: streaming,
-          bingeTime: CalculatorUtils.totalBingeTime(details),
+          streaming: providers,
+          bingeTime: CalculatorUtils.totalBingeTimeFromMinutes(totalMinutes),
           episodeCount: CalculatorUtils.totalEpisodeCount(details),
-          runtime: CalculatorUtils.averageRuntime(details.episodeRunTime),
+          runtime: average,
+          seasonTotals: totals,
+          totalMinutes: totalMinutes,
         ));
       } else {
         final results = await Future.wait([
@@ -43,13 +66,13 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
         ]);
         final details = results[0] as MovieDetails?;
         if (details == null) throw Exception('No details');
-        final streaming = await _fetchStreamingFor(details.title);
+        final providers = await _fetchProviders();
         emit(ShowdetailsState(
           status: DetailsStatus.success,
           searchType: SearchType.movie,
           movieDetails: details,
           cast: results[1] as CastResponse?,
-          streaming: streaming,
+          streaming: providers,
           bingeTime: CalculatorUtils.movieBingeTime(details),
           runtime: details.runtime,
         ));
@@ -60,17 +83,9 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
     }
   }
 
-  Future<JustWatchResponse?> _fetchStreamingFor(String? title) async {
-    if (title == null || title.isEmpty) return null;
+  Future<WatchProviders?> _fetchProviders() async {
     try {
-      final response = await _repository.getStreamingSources(title);
-      if (response == null || response.items == null) return null;
-      final matched = response.items!
-          .where((item) =>
-              item.title?.toLowerCase().contains(title.toLowerCase()) == true)
-          .toList();
-      if (matched.isEmpty) return null;
-      return JustWatchResponse(items: matched);
+      return await _repository.getWatchProviders(id, searchType);
     } catch (_) {
       return null;
     }
@@ -113,16 +128,33 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
   void selectSeason(int seasonNumber) {
     final state = this.state;
     if (state.tvDetails == null || seasonNumber == 0) {
+      if (state.totalMinutes != null) {
+        emit(state.copyWith(
+          selectedSeason: 0,
+          bingeTime: CalculatorUtils.totalBingeTimeFromMinutes(state.totalMinutes!),
+          episodeCount: CalculatorUtils.totalEpisodeCount(state.tvDetails!),
+        ));
+      } else {
+        emit(state.copyWith(
+          selectedSeason: 0,
+          bingeTime: CalculatorUtils.totalBingeTime(state.tvDetails!),
+          episodeCount: CalculatorUtils.totalEpisodeCount(state.tvDetails!),
+        ));
+      }
+      return;
+    }
+    final minutes = state.seasonTotals[seasonNumber];
+    if (minutes != null) {
       emit(state.copyWith(
-        selectedSeason: 0,
-        bingeTime: CalculatorUtils.totalBingeTime(state.tvDetails!),
-        episodeCount: CalculatorUtils.totalEpisodeCount(state.tvDetails!),
+        selectedSeason: seasonNumber,
+        bingeTime: CalculatorUtils.totalBingeTimeFromMinutes(minutes),
+        episodeCount: CalculatorUtils.episodeCountForSeason(
+            state.tvDetails!, seasonNumber),
       ));
     } else {
       emit(state.copyWith(
         selectedSeason: seasonNumber,
-        bingeTime:
-            CalculatorUtils.seasonBingeTime(state.tvDetails!, seasonNumber),
+        bingeTime: CalculatorUtils.seasonBingeTime(state.tvDetails!, seasonNumber),
         episodeCount: CalculatorUtils.episodeCountForSeason(
             state.tvDetails!, seasonNumber),
       ));
