@@ -1,16 +1,26 @@
-# tvbc_flutter
+# Television Binge Calculator
 
-A new Flutter project.
+Flutter rewrite of the Kotlin app. Search TMDB for TV shows and movies, view cast, streaming providers and estimated binge time.
 
-## Getting Started
+## Setup
 
-This project is a starting point for a Flutter application.
+The TMDB API key is supplied at build time, never hard-coded:
 
-A few resources to get you started if this is your first Flutter project:
+```sh
+flutter run --dart-define=TMDB_API_KEY=your_key
+flutter build apk --debug --dart-define=TMDB_API_KEY=your_key
+```
 
-- [Lab: Write your first Flutter app](https://flutter.dev/docs/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://flutter.dev/docs/cookbook)
+Or export it for a single shell:
 
-For help getting started with Flutter, view our
-[online documentation](https://flutter.dev/docs), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```sh
+export TMDB_API_KEY=your_key
+```
+
+## Architecture
+
+- `lib/home` — search, TV/Movies selector, result grid.
+- `lib/details` — show/movie details, season selection, fine-tuning.
+- `packages/tvbc_repository` — TMDB client, models, search.
+
+Streaming providers come from TMDB's official `watch/providers` endpoints (US, by TMDB ID), not the retired JustWatch endpoint. Season runtimes are fetched per season because TMDB often returns an empty `episode_run_time` array for TV details.

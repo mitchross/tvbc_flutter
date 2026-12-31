@@ -58,8 +58,9 @@ class SearchCubit extends Cubit<SearchState> {
         ));
       }
     } on Exception {
-      if (requestId == _requestId)
+      if (requestId == _requestId) {
         emit(state.copyWith(status: SearchStatus.failure));
+      }
     }
   }
 

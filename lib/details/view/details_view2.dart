@@ -75,6 +75,12 @@ class DetailsView2 extends StatelessWidget {
                       if (state.episodeCount != null)
                         Text('${state.episodeCount} episodes'),
                     ],
+                    if (state.missingSeasons.isNotEmpty)
+                      Text('Incomplete totals — missing season '
+                          '${state.missingSeasons.join(', ')} data'),
+                    if (state.partialSeasons.isNotEmpty)
+                      Text('Incomplete totals — partial season '
+                          '${state.partialSeasons.join(', ')} data'),
                     if (isTv) ...[
                       const SizedBox(height: 16),
                       Text('Fine-tune',
@@ -128,35 +134,35 @@ class DetailsView2 extends StatelessWidget {
                         child: const Text('Reset fine-tune'),
                       ),
                     ],
-                    if (state.streaming?.items?.isNotEmpty == true) ...[
+                    if (state.streaming != null && !state.streaming!.isEmpty) ...[
                       const SizedBox(height: 16),
-                      Text('Streaming',
+                      Text('Streaming (US)',
                           style: Theme.of(context).textTheme.titleLarge),
                       Builder(builder: (context) {
                         final seen = <String>{};
-                        final names = <String>[];
-                        final scores = <String>[];
-                        for (final item in state.streaming!.items!) {
-                          for (final offer in item.offers ?? []) {
-                            final name = offer.providerName;
+                        final lines = <String>[];
+                        void addCategory(String label, List<WatchProviderOffer> offers) {
+                          final names = <String>[];
+                          for (final o in offers) {
+                            final name = o.providerName;
                             if (name != null && seen.add(name)) names.add(name);
                           }
-                          for (final s in item.scoring ?? []) {
-                            if (s.providerType == 'metacritic:score:' &&
-                                s.value != null)
-                              scores.add('Metacritic: ${s.value}');
-                            if (s.providerType == 'imdb:score' &&
-                                s.value != null) scores.add('IMDb: ${s.value}');
-                          }
+                          if (names.isNotEmpty) lines.add('$label: ${names.join(', ')}');
                         }
+                        addCategory('Subscription', state.streaming!.flatrate);
+                        addCategory('Free', state.streaming!.free);
+                        addCategory('Ads', state.streaming!.ads);
+                        addCategory('Rent', state.streaming!.rent);
+                        addCategory('Purchase', state.streaming!.buy);
                         return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(names.isEmpty
-                                  ? 'No providers found'
-                                  : names.join(', ')),
-                              if (scores.isNotEmpty) Text(scores.join('  ')),
-                            ]);
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            for (final line in lines) Text(line),
+                            const SizedBox(height: 8),
+                            const Text('Data from JustWatch via TMDB.'),
+                            const Text('This product uses the TMDB API but is not endorsed or certified by TMDB.'),
+                          ],
+                        );
                       }),
                     ],
                     if (isTv && seasons.isNotEmpty) ...[

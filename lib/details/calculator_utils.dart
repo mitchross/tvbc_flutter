@@ -103,7 +103,55 @@ class CalculatorUtils {
         adjusted.clamp(0, 1 << 30) * totalEpisodes.clamp(0, 1 << 30));
   }
 
+  /// Fine-tune from exact minute totals, preserving commercial presets
+  /// (average 30 -> 22, 60 -> 45 per episode) and subtracting credits.
+  static String fineTuneFromMinutes({
+    required int totalMinutes,
+    required int episodeCount,
+    required int openingCreditTime,
+    required int closingCreditTime,
+    required bool hasCommercials,
+  }) {
+    if (hasCommercials && episodeCount > 0) {
+      final avg = totalMinutes ~/ episodeCount;
+      if (avg == 30 || avg == 60) {
+        final target = avg == 30 ? 22 : 45;
+        return convertToDaysHoursMins(
+            (target - openingCreditTime - closingCreditTime)
+                .clamp(0, 1 << 30) * episodeCount);
+      }
+    }
+    final adjusted =
+        totalMinutes - (openingCreditTime + closingCreditTime) * episodeCount;
+    return convertToDaysHoursMins(adjusted.clamp(0, 1 << 30));
+  }
+
   /// Regular (non-specials) seasons only, preserving actual season numbers.
   static List<Season> regularSeasons(TvShowDetails details) =>
       (details.seasons ?? []).where((s) => (s.seasonNumber ?? 0) != 0).toList();
+
+  /// Sum of episode runtimes for one season, ignoring missing runtimes.
+  static int seasonMinutes(SeasonDetails season) =>
+      season.episodes.where((e) => (e.runtime ?? 0) > 0).fold(0, (sum, e) => sum + (e.runtime ?? 0));
+
+  /// All regular seasons combined from season details.
+  static int totalMinutesFromSeasons(List<SeasonDetails> seasons) =>
+      seasons.where((s) => (s.seasonNumber ?? 0) != 0).fold(0, (sum, s) => sum + seasonMinutes(s));
+
+  static String totalBingeTimeFromMinutes(int minutes) => convertToDaysHoursMins(minutes);
+
+  static int averageFromSeasons(List<SeasonDetails> seasons) {
+    var episodes = 0;
+    var minutes = 0;
+    for (final s in seasons.where((s) => (s.seasonNumber ?? 0) != 0)) {
+      for (final e in s.episodes) {
+        if ((e.runtime ?? 0) > 0) {
+          episodes++;
+          minutes += e.runtime!;
+        }
+      }
+    }
+    if (episodes == 0) return 0;
+    return minutes ~/ episodes;
+  }
 }
