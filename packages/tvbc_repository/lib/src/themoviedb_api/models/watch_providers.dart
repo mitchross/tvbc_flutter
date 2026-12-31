@@ -61,7 +61,8 @@ class WatchProviders {
 }
 
 class EpisodeRuntime {
-  const EpisodeRuntime({this.episodeNumber, this.runtime});
+  const EpisodeRuntime({this.episodeNumber, this.runtime, this.name});
+  final String? name;
   final int? episodeNumber;
   final int? runtime;
 }
@@ -76,6 +77,7 @@ class SeasonDetails {
       final m = e as Map<String, dynamic>;
       return EpisodeRuntime(
         episodeNumber: m['episode_number'] as int?,
+        name: m['name'] as String?,
         runtime: (m['runtime'] as num?)?.toInt(),
       );
     }).toList();

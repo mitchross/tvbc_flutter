@@ -3,31 +3,20 @@ part of 'showdetails_cubit.dart';
 enum DetailsStatus { loading, success, failure }
 
 class ShowdetailsState extends Equatable {
-  const ShowdetailsState({
+  ShowdetailsState({
     this.status = DetailsStatus.loading,
     this.searchType = SearchType.tv,
     this.tvDetails,
     this.movieDetails,
     this.cast,
     this.streaming,
+    this.seasons = const {},
+    this.loadingSeasons = false,
     this.selectedSeason = 0,
-    this.bingeTime,
-    this.episodeCount,
-    this.runtime,
-    this.seasonTotals = const {},
-    this.seasonEpisodeCounts = const {},
-    this.seasonAverages = const {},
-    this.missingSeasons = const [],
-    this.partialSeasons = const [],
-    this.totalMinutes,
-    this.fineTuneBingeTime,
     this.hasCommercials = false,
     this.openingCreditTime = 0,
     this.closingCreditTime = 0,
     this.dailyMinutes = 60,
-    this.viewingDays,
-    this.failedSeasons = const [],
-    this.adjustedMinutes,
   });
 
   final DetailsStatus status;
@@ -36,24 +25,95 @@ class ShowdetailsState extends Equatable {
   final MovieDetails? movieDetails;
   final CastResponse? cast;
   final WatchProviders? streaming;
+  final Map<int, SeasonDetails> seasons;
+  final bool loadingSeasons;
   final int selectedSeason;
-  final String? bingeTime;
-  final int? episodeCount;
-  final int? runtime;
-  final Map<int, int> seasonTotals;
-  final Map<int, int> seasonEpisodeCounts;
-  final Map<int, int> seasonAverages;
-  final List<int> missingSeasons;
-  final List<int> partialSeasons;
-  final int? totalMinutes;
-  final String? fineTuneBingeTime;
   final bool hasCommercials;
   final int openingCreditTime;
   final int closingCreditTime;
   final int dailyMinutes;
-  final int? viewingDays;
-  final List<int> failedSeasons;
-  final int? adjustedMinutes;
+
+  late final List<int> seasonNumbers = (tvDetails?.seasons ?? [])
+      .map((s) => s.seasonNumber ?? 0)
+      .where((n) => n > 0)
+      .toSet()
+      .toList()
+    ..sort();
+  late final List<int> missingSeasons =
+      seasonNumbers.where((n) => !seasons.containsKey(n)).toList();
+  late final List<int> partialSeasons = seasonNumbers.where((n) {
+    final rows = seasons[n]?.episodes;
+    if (rows == null) return false;
+    final expected = CalculatorUtils.episodeCountForSeason(tvDetails!, n);
+    return rows.isEmpty ||
+        (expected > 0 && rows.length != expected) ||
+        rows.any((e) => (e.runtime ?? 0) <= 0);
+  }).toList();
+
+  late final List<Episode> _selected = [
+    for (final n in seasonNumbers)
+      if (selectedSeason == 0 || n == selectedSeason)
+        for (final row in (seasons[n]?.episodes ?? <EpisodeRuntime>[]).indexed)
+          if ((row.$2.runtime ?? 0) > 0)
+            (
+              season: n,
+              number: row.$2.episodeNumber ?? row.$1 + 1,
+              name: row.$2.name,
+              minutes: row.$2.runtime!
+            ),
+  ]..sort((a, b) => a.season == b.season
+      ? a.number.compareTo(b.number)
+      : a.season.compareTo(b.season));
+
+  late final int? totalMinutes = seasons.isEmpty
+      ? null
+      : CalculatorUtils.totalMinutesFromSeasons(seasons.values.toList());
+  late final int _original = movieDetails?.runtime ??
+      _selected.fold<int>(0, (sum, ep) => sum + ep.minutes);
+  int? get episodeCount => _selected.isEmpty ? null : _selected.length;
+  int? get runtime =>
+      _selected.isEmpty ? movieDetails?.runtime : _original ~/ _selected.length;
+  String? get bingeTime => _original > 0
+      ? CalculatorUtils.totalBingeTimeFromMinutes(_original)
+      : null;
+  bool get fineTuned =>
+      hasCommercials || openingCreditTime > 0 || closingCreditTime > 0;
+
+  // Both pacing modes use the same adjusted episode lengths as the displayed total.
+  late final List<Episode> episodes = [
+    for (final e in _selected)
+      (
+        season: e.season,
+        number: e.number,
+        name: e.name,
+        minutes: CalculatorUtils.fineTuneMinutesFromMinutes(
+            totalMinutes: e.minutes,
+            episodeCount: 1,
+            openingCreditTime: openingCreditTime,
+            closingCreditTime: closingCreditTime,
+            hasCommercials: hasCommercials)
+      ),
+  ];
+  late final int adjustedMinutes =
+      episodes.fold<int>(0, (sum, e) => sum + e.minutes);
+  String? get fineTuneBingeTime => fineTuned && _selected.isNotEmpty
+      ? CalculatorUtils.totalBingeTimeFromMinutes(adjustedMinutes)
+      : null;
+
+  bool get canPlan {
+    if (loadingSeasons || adjustedMinutes <= 0) return false;
+    if (selectedSeason != 0) {
+      return !missingSeasons.contains(selectedSeason) &&
+          !partialSeasons.contains(selectedSeason);
+    }
+    return missingSeasons.isEmpty &&
+        partialSeasons.isEmpty &&
+        (tvDetails?.numberOfSeasons ?? 0) <= seasonNumbers.length;
+  }
+
+  int? get viewingDays => canPlan
+      ? CalculatorUtils.viewingDaysForMinutes(adjustedMinutes, dailyMinutes)
+      : null;
 
   @override
   List<Object?> get props => [
@@ -63,82 +123,39 @@ class ShowdetailsState extends Equatable {
         movieDetails,
         cast,
         streaming,
+        seasons,
+        loadingSeasons,
         selectedSeason,
-        bingeTime,
-        episodeCount,
-        runtime,
-        seasonTotals,
-        seasonEpisodeCounts,
-        seasonAverages,
-        missingSeasons,
-        partialSeasons,
-        totalMinutes,
-        fineTuneBingeTime,
         hasCommercials,
         openingCreditTime,
         closingCreditTime,
         dailyMinutes,
-        viewingDays,
-        failedSeasons,
-        adjustedMinutes,
       ];
 
   ShowdetailsState copyWith({
-    DetailsStatus? status,
-    SearchType? searchType,
-    TvShowDetails? tvDetails,
-    MovieDetails? movieDetails,
     CastResponse? cast,
     WatchProviders? streaming,
+    Map<int, SeasonDetails>? seasons,
+    bool? loadingSeasons,
     int? selectedSeason,
-    String? bingeTime,
-    int? episodeCount,
-    int? runtime,
-    Map<int, int>? seasonTotals,
-    Map<int, int>? seasonEpisodeCounts,
-    Map<int, int>? seasonAverages,
-    List<int>? missingSeasons,
-    List<int>? partialSeasons,
-    int? totalMinutes,
-    String? fineTuneBingeTime,
-    bool clearFineTune = false,
-    bool clearBingeTime = false,
-    bool clearEpisodeCount = false,
-    bool clearViewingDays = false,
     bool? hasCommercials,
     int? openingCreditTime,
     int? closingCreditTime,
     int? dailyMinutes,
-    int? viewingDays,
-    List<int>? failedSeasons,
-    int? adjustedMinutes,
-  }) {
-    return ShowdetailsState(
-      status: status ?? this.status,
-      searchType: searchType ?? this.searchType,
-      tvDetails: tvDetails ?? this.tvDetails,
-      movieDetails: movieDetails ?? this.movieDetails,
-      cast: cast ?? this.cast,
-      streaming: streaming ?? this.streaming,
-      selectedSeason: selectedSeason ?? this.selectedSeason,
-      bingeTime: clearBingeTime ? null : (bingeTime ?? this.bingeTime),
-      episodeCount: clearEpisodeCount ? null : (episodeCount ?? this.episodeCount),
-      runtime: runtime ?? this.runtime,
-      seasonTotals: seasonTotals ?? this.seasonTotals,
-      seasonEpisodeCounts: seasonEpisodeCounts ?? this.seasonEpisodeCounts,
-      seasonAverages: seasonAverages ?? this.seasonAverages,
-      missingSeasons: missingSeasons ?? this.missingSeasons,
-      partialSeasons: partialSeasons ?? this.partialSeasons,
-      totalMinutes: totalMinutes ?? this.totalMinutes,
-      fineTuneBingeTime:
-          clearFineTune ? null : (fineTuneBingeTime ?? this.fineTuneBingeTime),
-      hasCommercials: hasCommercials ?? this.hasCommercials,
-      openingCreditTime: openingCreditTime ?? this.openingCreditTime,
-      closingCreditTime: closingCreditTime ?? this.closingCreditTime,
-      dailyMinutes: dailyMinutes ?? this.dailyMinutes,
-      viewingDays: clearViewingDays ? null : (viewingDays ?? this.viewingDays),
-      failedSeasons: failedSeasons ?? this.failedSeasons,
-      adjustedMinutes: adjustedMinutes ?? this.adjustedMinutes,
-    );
-  }
+  }) =>
+      ShowdetailsState(
+        status: status,
+        searchType: searchType,
+        tvDetails: tvDetails,
+        movieDetails: movieDetails,
+        cast: cast ?? this.cast,
+        streaming: streaming ?? this.streaming,
+        seasons: seasons ?? this.seasons,
+        loadingSeasons: loadingSeasons ?? this.loadingSeasons,
+        selectedSeason: selectedSeason ?? this.selectedSeason,
+        hasCommercials: hasCommercials ?? this.hasCommercials,
+        openingCreditTime: openingCreditTime ?? this.openingCreditTime,
+        closingCreditTime: closingCreditTime ?? this.closingCreditTime,
+        dailyMinutes: dailyMinutes ?? this.dailyMinutes,
+      );
 }
