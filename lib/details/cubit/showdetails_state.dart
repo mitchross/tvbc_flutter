@@ -17,6 +17,7 @@ class ShowdetailsState extends Equatable {
     this.seasonTotals = const {},
     this.seasonEpisodeCounts = const {},
     this.missingSeasons = const [],
+    this.partialSeasons = const [],
     this.totalMinutes,
     this.fineTuneBingeTime,
     this.hasCommercials = false,
@@ -37,6 +38,7 @@ class ShowdetailsState extends Equatable {
   final Map<int, int> seasonTotals;
   final Map<int, int> seasonEpisodeCounts;
   final List<int> missingSeasons;
+  final List<int> partialSeasons;
   final int? totalMinutes;
   final String? fineTuneBingeTime;
   final bool hasCommercials;
@@ -58,6 +60,7 @@ class ShowdetailsState extends Equatable {
         seasonTotals,
         seasonEpisodeCounts,
         missingSeasons,
+        partialSeasons,
         totalMinutes,
         fineTuneBingeTime,
         hasCommercials,
@@ -79,9 +82,12 @@ class ShowdetailsState extends Equatable {
     Map<int, int>? seasonTotals,
     Map<int, int>? seasonEpisodeCounts,
     List<int>? missingSeasons,
+    List<int>? partialSeasons,
     int? totalMinutes,
     String? fineTuneBingeTime,
     bool clearFineTune = false,
+    bool clearBingeTime = false,
+    bool clearEpisodeCount = false,
     bool? hasCommercials,
     int? openingCreditTime,
     int? closingCreditTime,
@@ -94,12 +100,13 @@ class ShowdetailsState extends Equatable {
       cast: cast ?? this.cast,
       streaming: streaming ?? this.streaming,
       selectedSeason: selectedSeason ?? this.selectedSeason,
-      bingeTime: bingeTime ?? this.bingeTime,
-      episodeCount: episodeCount ?? this.episodeCount,
+      bingeTime: clearBingeTime ? null : (bingeTime ?? this.bingeTime),
+      episodeCount: clearEpisodeCount ? null : (episodeCount ?? this.episodeCount),
       runtime: runtime ?? this.runtime,
       seasonTotals: seasonTotals ?? this.seasonTotals,
       seasonEpisodeCounts: seasonEpisodeCounts ?? this.seasonEpisodeCounts,
       missingSeasons: missingSeasons ?? this.missingSeasons,
+      partialSeasons: partialSeasons ?? this.partialSeasons,
       totalMinutes: totalMinutes ?? this.totalMinutes,
       fineTuneBingeTime:
           clearFineTune ? null : (fineTuneBingeTime ?? this.fineTuneBingeTime),

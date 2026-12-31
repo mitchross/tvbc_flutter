@@ -51,13 +51,18 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
         }
         final totals = <int, int>{};
         final counts = <int, int>{};
+        final partial = <int>[];
         for (final s in seasonDetails) {
           if (s.seasonNumber != null) {
             totals[s.seasonNumber!] = CalculatorUtils.seasonMinutes(s);
-            counts[s.seasonNumber!] = s.episodes.length;
+            final known = s.episodes.where((e) => (e.runtime ?? 0) > 0).length;
+            counts[s.seasonNumber!] = known;
+            if (known != s.episodes.length) partial.add(s.seasonNumber!);
           }
         }
-        final hasTotals = seasonDetails.isNotEmpty && totals.isNotEmpty;
+        final knownEpisodes =
+            counts.values.fold(0, (sum, v) => sum + v);
+        final hasTotals = totals.isNotEmpty && knownEpisodes > 0;
         final totalMinutes =
             hasTotals ? CalculatorUtils.totalMinutesFromSeasons(seasonDetails) : null;
         final average =
@@ -71,13 +76,12 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
           bingeTime: totalMinutes == null
               ? null
               : CalculatorUtils.totalBingeTimeFromMinutes(totalMinutes),
-          episodeCount: hasTotals
-              ? CalculatorUtils.totalEpisodeCount(details)
-              : null,
+          episodeCount: hasTotals ? knownEpisodes : null,
           runtime: average,
           seasonTotals: totals,
           seasonEpisodeCounts: counts,
           missingSeasons: missing,
+          partialSeasons: partial,
           totalMinutes: totalMinutes,
         ));
       } else {
@@ -119,6 +123,9 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
 
   int _episodesFor(int season) {
     if (season == 0) {
+      if (state.seasonEpisodeCounts.isNotEmpty) {
+        return state.seasonEpisodeCounts.values.fold(0, (a, b) => a + b);
+      }
       return state.tvDetails == null
           ? 0
           : CalculatorUtils.totalEpisodeCount(state.tvDetails!);
@@ -199,16 +206,16 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
           selectedSeason: 0,
           bingeTime: CalculatorUtils.totalBingeTimeFromMinutes(
               state.totalMinutes!),
-          episodeCount: CalculatorUtils.totalEpisodeCount(state.tvDetails!),
+          episodeCount: _episodesFor(0),
           fineTuneBingeTime: hasAdjustments ? _fineTuneFor(0) : null,
           clearFineTune: !hasAdjustments,
         ));
       } else {
         emit(state.copyWith(
           selectedSeason: 0,
-          bingeTime: CalculatorUtils.totalBingeTime(state.tvDetails!),
-          episodeCount: CalculatorUtils.totalEpisodeCount(state.tvDetails!),
-          fineTuneBingeTime: null,
+          clearBingeTime: true,
+          clearFineTune: true,
+          clearEpisodeCount: true,
         ));
       }
       return;
@@ -231,11 +238,9 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
     } else {
       emit(state.copyWith(
         selectedSeason: seasonNumber,
-        bingeTime: CalculatorUtils.seasonBingeTime(
-            state.tvDetails!, seasonNumber),
-        episodeCount: CalculatorUtils.episodeCountForSeason(
-            state.tvDetails!, seasonNumber),
-        fineTuneBingeTime: null,
+        clearBingeTime: true,
+        clearFineTune: true,
+        clearEpisodeCount: true,
       ));
     }
   }
