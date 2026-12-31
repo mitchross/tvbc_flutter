@@ -57,7 +57,9 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
             totals[s.seasonNumber!] = CalculatorUtils.seasonMinutes(s);
             final known = s.episodes.where((e) => (e.runtime ?? 0) > 0).length;
             counts[s.seasonNumber!] = known;
-            if (known != s.episodes.length) partial.add(s.seasonNumber!);
+            if (s.episodes.isEmpty || known != s.episodes.length) {
+              partial.add(s.seasonNumber!);
+            }
           }
         }
         final knownEpisodes =
@@ -221,7 +223,8 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
       return;
     }
     final minutes = state.seasonTotals[seasonNumber];
-    if (minutes != null) {
+    final knownCount = state.seasonEpisodeCounts[seasonNumber] ?? 0;
+    if (minutes != null && minutes > 0 && knownCount > 0) {
       final hasAdjustments = state.hasCommercials ||
           state.openingCreditTime > 0 ||
           state.closingCreditTime > 0;
