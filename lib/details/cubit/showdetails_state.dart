@@ -16,6 +16,7 @@ class ShowdetailsState extends Equatable {
     this.runtime,
     this.seasonTotals = const {},
     this.seasonEpisodeCounts = const {},
+    this.seasonAverages = const {},
     this.missingSeasons = const [],
     this.partialSeasons = const [],
     this.totalMinutes,
@@ -41,6 +42,7 @@ class ShowdetailsState extends Equatable {
   final int? runtime;
   final Map<int, int> seasonTotals;
   final Map<int, int> seasonEpisodeCounts;
+  final Map<int, int> seasonAverages;
   final List<int> missingSeasons;
   final List<int> partialSeasons;
   final int? totalMinutes;
@@ -67,6 +69,7 @@ class ShowdetailsState extends Equatable {
         runtime,
         seasonTotals,
         seasonEpisodeCounts,
+        seasonAverages,
         missingSeasons,
         partialSeasons,
         totalMinutes,
@@ -93,6 +96,7 @@ class ShowdetailsState extends Equatable {
     int? runtime,
     Map<int, int>? seasonTotals,
     Map<int, int>? seasonEpisodeCounts,
+    Map<int, int>? seasonAverages,
     List<int>? missingSeasons,
     List<int>? partialSeasons,
     int? totalMinutes,
@@ -100,6 +104,7 @@ class ShowdetailsState extends Equatable {
     bool clearFineTune = false,
     bool clearBingeTime = false,
     bool clearEpisodeCount = false,
+    bool clearViewingDays = false,
     bool? hasCommercials,
     int? openingCreditTime,
     int? closingCreditTime,
@@ -121,6 +126,7 @@ class ShowdetailsState extends Equatable {
       runtime: runtime ?? this.runtime,
       seasonTotals: seasonTotals ?? this.seasonTotals,
       seasonEpisodeCounts: seasonEpisodeCounts ?? this.seasonEpisodeCounts,
+      seasonAverages: seasonAverages ?? this.seasonAverages,
       missingSeasons: missingSeasons ?? this.missingSeasons,
       partialSeasons: partialSeasons ?? this.partialSeasons,
       totalMinutes: totalMinutes ?? this.totalMinutes,
@@ -130,7 +136,7 @@ class ShowdetailsState extends Equatable {
       openingCreditTime: openingCreditTime ?? this.openingCreditTime,
       closingCreditTime: closingCreditTime ?? this.closingCreditTime,
       dailyMinutes: dailyMinutes ?? this.dailyMinutes,
-      viewingDays: viewingDays ?? this.viewingDays,
+      viewingDays: clearViewingDays ? null : (viewingDays ?? this.viewingDays),
       failedSeasons: failedSeasons ?? this.failedSeasons,
       adjustedMinutes: adjustedMinutes ?? this.adjustedMinutes,
     );

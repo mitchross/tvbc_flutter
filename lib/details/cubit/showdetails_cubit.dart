@@ -19,12 +19,14 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
     emit(ShowdetailsState(searchType: searchType));
     try {
       if (searchType == SearchType.tv) {
-        final results = await Future.wait([
-          _repository.getShowById(id),
-          _repository.getCast(id, SearchType.tv),
-        ]);
-        final details = results[0] as TvShowDetails?;
+        final details = await _repository.getShowById(id);
         if (details == null) throw Exception('No details');
+        CastResponse? cast;
+        try {
+          cast = await _repository.getCast(id, SearchType.tv);
+        } catch (_) {
+          cast = null;
+        }
         final providers = await _fetchProviders();
         final seasonNumbers = CalculatorUtils.regularSeasons(details)
             .map((s) => s.seasonNumber!)
@@ -51,14 +53,19 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
         }
         final totals = <int, int>{};
         final counts = <int, int>{};
+        final seasonAverages = <int, int>{};
         final partial = <int>[];
         for (final s in seasonDetails) {
           if (s.seasonNumber != null) {
             totals[s.seasonNumber!] = CalculatorUtils.seasonMinutes(s);
             final known = s.episodes.where((e) => (e.runtime ?? 0) > 0).length;
             counts[s.seasonNumber!] = known;
-            if (s.episodes.isEmpty || known != s.episodes.length) {
+            final meta = CalculatorUtils.episodeCountForSeason(details, s.seasonNumber!);
+            if (s.episodes.isEmpty || known != s.episodes.length || (meta > 0 && s.episodes.length != meta)) {
               partial.add(s.seasonNumber!);
+            }
+            if (known > 0) {
+              seasonAverages[s.seasonNumber!] = totals[s.seasonNumber!]! ~/ known;
             }
           }
         }
@@ -74,7 +81,7 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
           status: DetailsStatus.success,
           searchType: SearchType.tv,
           tvDetails: details,
-          cast: results[1] as CastResponse?,
+          cast: cast,
           streaming: providers,
           bingeTime: totalMinutes == null
               ? null
@@ -83,10 +90,11 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
           runtime: average,
           seasonTotals: totals,
           seasonEpisodeCounts: counts,
+          seasonAverages: seasonAverages,
           missingSeasons: missing,
           partialSeasons: partial,
           totalMinutes: totalMinutes,
-          viewingDays: hasTotals && totalMinutes != null
+          viewingDays: hasTotals && totalMinutes != null && missing.isEmpty && partial.isEmpty
               ? CalculatorUtils.viewingDaysForMinutes(totalMinutes, 60)
               : null,
           adjustedMinutes: totalMinutes,
@@ -176,9 +184,19 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
 
   void _recomputePlanner() {
     if (state.searchType != SearchType.tv || state.tvDetails == null) return;
+    if (state.selectedSeason != 0 &&
+        state.partialSeasons.contains(state.selectedSeason)) {
+      emit(state.copyWith(clearViewingDays: true));
+      return;
+    }
+    if (state.selectedSeason == 0 &&
+        (state.missingSeasons.isNotEmpty || state.partialSeasons.isNotEmpty)) {
+      emit(state.copyWith(clearViewingDays: true));
+      return;
+    }
     final minutes = _adjustedMinutesFor(state.selectedSeason);
     if (minutes == null || state.dailyMinutes <= 0) {
-      emit(state.copyWith(viewingDays: null));
+      emit(state.copyWith(clearViewingDays: true));
       return;
     }
     emit(state.copyWith(
@@ -252,6 +270,7 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
           bingeTime:
               CalculatorUtils.totalBingeTimeFromMinutes(state.totalMinutes!),
           episodeCount: _episodesFor(0),
+          runtime: state.runtime,
           fineTuneBingeTime: hasAdjustments ? _fineTuneFor(0) : null,
           clearFineTune: !hasAdjustments,
         ));
@@ -261,9 +280,10 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
           clearBingeTime: true,
           clearFineTune: true,
           clearEpisodeCount: true,
-          viewingDays: null,
+          clearViewingDays: true,
         ));
       }
+      _recomputePlanner();
       return;
     }
     final minutes = state.seasonTotals[seasonNumber];
@@ -278,6 +298,7 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
         episodeCount: state.seasonEpisodeCounts[seasonNumber] ??
             CalculatorUtils.episodeCountForSeason(
                 state.tvDetails!, seasonNumber),
+        runtime: state.seasonAverages[seasonNumber],
         fineTuneBingeTime: hasAdjustments ? _fineTuneFor(seasonNumber) : null,
         clearFineTune: !hasAdjustments,
       ));
