@@ -73,6 +73,25 @@ void main() {
     expect(CalculatorUtils.totalBingeTimeFromMinutes(2995), '2d 1h 55m');
   });
 
+  test('fineTuneFromMinutes: Breaking Bad 2995 - 62 = 2933', () {
+    expect(
+        CalculatorUtils.fineTuneFromMinutes(
+            totalMinutes: 2995,
+            episodeCount: 62,
+            openingCreditTime: 1,
+            closingCreditTime: 0,
+            hasCommercials: false),
+        '2d 0h 53m');
+    expect(
+        CalculatorUtils.fineTuneFromMinutes(
+            totalMinutes: 352,
+            episodeCount: 7,
+            openingCreditTime: 1,
+            closingCreditTime: 0,
+            hasCommercials: false),
+        '0d 5h 45m');
+  });
+
   test('numberOfSeasons drops Specials season', () {
     final details = TvShowDetails(seasons: [
       const Season(seasonNumber: 0, name: 'Specials'),

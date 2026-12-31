@@ -74,6 +74,9 @@ class DetailsView2 extends StatelessWidget {
                         Text('Average runtime: ${state.runtime} min'),
                       if (state.episodeCount != null)
                         Text('${state.episodeCount} episodes'),
+                      if (state.missingSeasons.isNotEmpty)
+                        Text('Incomplete totals — missing season '
+                            '${state.missingSeasons.join(', ')} data'),
                     ],
                     if (isTv) ...[
                       const SizedBox(height: 16),

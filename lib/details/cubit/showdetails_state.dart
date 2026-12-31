@@ -15,6 +15,8 @@ class ShowdetailsState extends Equatable {
     this.episodeCount,
     this.runtime,
     this.seasonTotals = const {},
+    this.seasonEpisodeCounts = const {},
+    this.missingSeasons = const [],
     this.totalMinutes,
     this.fineTuneBingeTime,
     this.hasCommercials = false,
@@ -33,6 +35,8 @@ class ShowdetailsState extends Equatable {
   final int? episodeCount;
   final int? runtime;
   final Map<int, int> seasonTotals;
+  final Map<int, int> seasonEpisodeCounts;
+  final List<int> missingSeasons;
   final int? totalMinutes;
   final String? fineTuneBingeTime;
   final bool hasCommercials;
@@ -52,6 +56,8 @@ class ShowdetailsState extends Equatable {
         episodeCount,
         runtime,
         seasonTotals,
+        seasonEpisodeCounts,
+        missingSeasons,
         totalMinutes,
         fineTuneBingeTime,
         hasCommercials,
@@ -71,8 +77,11 @@ class ShowdetailsState extends Equatable {
     int? episodeCount,
     int? runtime,
     Map<int, int>? seasonTotals,
+    Map<int, int>? seasonEpisodeCounts,
+    List<int>? missingSeasons,
     int? totalMinutes,
     String? fineTuneBingeTime,
+    bool clearFineTune = false,
     bool? hasCommercials,
     int? openingCreditTime,
     int? closingCreditTime,
@@ -89,8 +98,11 @@ class ShowdetailsState extends Equatable {
       episodeCount: episodeCount ?? this.episodeCount,
       runtime: runtime ?? this.runtime,
       seasonTotals: seasonTotals ?? this.seasonTotals,
+      seasonEpisodeCounts: seasonEpisodeCounts ?? this.seasonEpisodeCounts,
+      missingSeasons: missingSeasons ?? this.missingSeasons,
       totalMinutes: totalMinutes ?? this.totalMinutes,
-      fineTuneBingeTime: fineTuneBingeTime ?? this.fineTuneBingeTime,
+      fineTuneBingeTime:
+          clearFineTune ? null : (fineTuneBingeTime ?? this.fineTuneBingeTime),
       hasCommercials: hasCommercials ?? this.hasCommercials,
       openingCreditTime: openingCreditTime ?? this.openingCreditTime,
       closingCreditTime: closingCreditTime ?? this.closingCreditTime,

@@ -26,10 +26,11 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
         final details = results[0] as TvShowDetails?;
         if (details == null) throw Exception('No details');
         final providers = await _fetchProviders();
-        // Fetch every regular season with bounded concurrency (2 at a time).
-        final seasonNumbers =
-            CalculatorUtils.regularSeasons(details).map((s) => s.seasonNumber!).toList();
+        final seasonNumbers = CalculatorUtils.regularSeasons(details)
+            .map((s) => s.seasonNumber!)
+            .toList();
         final seasonDetails = <SeasonDetails>[];
+        final missing = <int>[];
         for (var i = 0; i < seasonNumbers.length; i += 2) {
           final batch = seasonNumbers.skip(i).take(2).toList();
           final fetched = await Future.wait(batch.map((n) async {
@@ -39,24 +40,44 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
               return null;
             }
           }).toList());
-          seasonDetails.addAll(fetched.whereType<SeasonDetails>());
+          for (var j = 0; j < batch.length; j++) {
+            final s = fetched[j];
+            if (s == null) {
+              missing.add(batch[j]);
+            } else {
+              seasonDetails.add(s);
+            }
+          }
         }
         final totals = <int, int>{};
+        final counts = <int, int>{};
         for (final s in seasonDetails) {
-          totals[s.seasonNumber!] = CalculatorUtils.seasonMinutes(s);
+          if (s.seasonNumber != null) {
+            totals[s.seasonNumber!] = CalculatorUtils.seasonMinutes(s);
+            counts[s.seasonNumber!] = s.episodes.length;
+          }
         }
-        final totalMinutes = CalculatorUtils.totalMinutesFromSeasons(seasonDetails);
-        final average = CalculatorUtils.averageFromSeasons(seasonDetails);
+        final hasTotals = seasonDetails.isNotEmpty && totals.isNotEmpty;
+        final totalMinutes =
+            hasTotals ? CalculatorUtils.totalMinutesFromSeasons(seasonDetails) : null;
+        final average =
+            hasTotals ? CalculatorUtils.averageFromSeasons(seasonDetails) : null;
         emit(ShowdetailsState(
           status: DetailsStatus.success,
           searchType: SearchType.tv,
           tvDetails: details,
           cast: results[1] as CastResponse?,
           streaming: providers,
-          bingeTime: CalculatorUtils.totalBingeTimeFromMinutes(totalMinutes),
-          episodeCount: CalculatorUtils.totalEpisodeCount(details),
+          bingeTime: totalMinutes == null
+              ? null
+              : CalculatorUtils.totalBingeTimeFromMinutes(totalMinutes),
+          episodeCount: hasTotals
+              ? CalculatorUtils.totalEpisodeCount(details)
+              : null,
           runtime: average,
           seasonTotals: totals,
+          seasonEpisodeCounts: counts,
+          missingSeasons: missing,
           totalMinutes: totalMinutes,
         ));
       } else {
@@ -91,72 +112,130 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
     }
   }
 
+  int? _minutesFor(int season) {
+    if (season == 0) return state.totalMinutes;
+    return state.seasonTotals[season];
+  }
+
+  int _episodesFor(int season) {
+    if (season == 0) {
+      return state.tvDetails == null
+          ? 0
+          : CalculatorUtils.totalEpisodeCount(state.tvDetails!);
+    }
+    return state.seasonEpisodeCounts[season] ??
+        (state.tvDetails == null
+            ? 0
+            : CalculatorUtils.episodeCountForSeason(
+                state.tvDetails!, season));
+  }
+
+  String? _fineTuneFor(int season,
+      {int? openingCreditTime, int? closingCreditTime, bool? hasCommercials}) {
+    final minutes = _minutesFor(season);
+    if (minutes == null) return null;
+    final episodes = _episodesFor(season);
+    if (episodes == 0) return null;
+    return CalculatorUtils.fineTuneFromMinutes(
+      totalMinutes: minutes,
+      episodeCount: episodes,
+      openingCreditTime: openingCreditTime ?? state.openingCreditTime,
+      closingCreditTime: closingCreditTime ?? state.closingCreditTime,
+      hasCommercials: hasCommercials ?? state.hasCommercials,
+    );
+  }
+
   void applyFineTune({
     required bool hasCommercials,
     required int openingCreditTime,
     required int closingCreditTime,
   }) {
-    final state = this.state;
-    if (state.tvDetails == null || state.runtime == null) return;
-    final episodes = state.selectedSeason == 0
-        ? CalculatorUtils.totalEpisodeCount(state.tvDetails!)
-        : CalculatorUtils.episodeCountForSeason(
-            state.tvDetails!, state.selectedSeason);
-    emit(state.copyWith(
+    if (state.tvDetails == null) return;
+    final withState = state.copyWith(
       hasCommercials: hasCommercials,
       openingCreditTime: openingCreditTime,
       closingCreditTime: closingCreditTime,
-      fineTuneBingeTime: CalculatorUtils.fineTuneBingeTime(
-        totalEpisodes: episodes,
-        runtime: state.runtime!,
-        openingCreditTime: openingCreditTime,
-        closingCreditTime: closingCreditTime,
-        hasCommercials: hasCommercials,
-      ),
-    ));
+    );
+    final hadAdjustments =
+        hasCommercials || openingCreditTime > 0 || closingCreditTime > 0;
+    final fineTune = hadAdjustments
+        ? _fineTuneFor(state.selectedSeason,
+            openingCreditTime: openingCreditTime,
+            closingCreditTime: closingCreditTime,
+            hasCommercials: hasCommercials)
+        : null;
+    if (fineTune == null && !hadAdjustments) {
+      emit(withState.copyWith(clearFineTune: true));
+      return;
+    }
+    if (fineTune == null) {
+      // No exact minutes for this season — leave the original total.
+      emit(withState.copyWith(clearFineTune: true));
+      return;
+    }
+    emit(withState.copyWith(fineTuneBingeTime: fineTune));
   }
 
   void resetFineTune() {
+    final state = this.state;
+    if (state.tvDetails == null) return;
     emit(state.copyWith(
       hasCommercials: false,
       openingCreditTime: 0,
       closingCreditTime: 0,
-      fineTuneBingeTime: null,
+      clearFineTune: true,
     ));
   }
 
   void selectSeason(int seasonNumber) {
     final state = this.state;
-    if (state.tvDetails == null || seasonNumber == 0) {
+    if (state.tvDetails == null) return;
+    if (seasonNumber == 0) {
       if (state.totalMinutes != null) {
+        final hasAdjustments = state.hasCommercials ||
+            state.openingCreditTime > 0 ||
+            state.closingCreditTime > 0;
         emit(state.copyWith(
           selectedSeason: 0,
-          bingeTime: CalculatorUtils.totalBingeTimeFromMinutes(state.totalMinutes!),
+          bingeTime: CalculatorUtils.totalBingeTimeFromMinutes(
+              state.totalMinutes!),
           episodeCount: CalculatorUtils.totalEpisodeCount(state.tvDetails!),
+          fineTuneBingeTime: hasAdjustments ? _fineTuneFor(0) : null,
+          clearFineTune: !hasAdjustments,
         ));
       } else {
         emit(state.copyWith(
           selectedSeason: 0,
           bingeTime: CalculatorUtils.totalBingeTime(state.tvDetails!),
           episodeCount: CalculatorUtils.totalEpisodeCount(state.tvDetails!),
+          fineTuneBingeTime: null,
         ));
       }
       return;
     }
     final minutes = state.seasonTotals[seasonNumber];
     if (minutes != null) {
+      final hasAdjustments = state.hasCommercials ||
+          state.openingCreditTime > 0 ||
+          state.closingCreditTime > 0;
       emit(state.copyWith(
         selectedSeason: seasonNumber,
         bingeTime: CalculatorUtils.totalBingeTimeFromMinutes(minutes),
-        episodeCount: CalculatorUtils.episodeCountForSeason(
-            state.tvDetails!, seasonNumber),
+        episodeCount: state.seasonEpisodeCounts[seasonNumber] ??
+            CalculatorUtils.episodeCountForSeason(
+                state.tvDetails!, seasonNumber),
+        fineTuneBingeTime:
+            hasAdjustments ? _fineTuneFor(seasonNumber) : null,
+        clearFineTune: !hasAdjustments,
       ));
     } else {
       emit(state.copyWith(
         selectedSeason: seasonNumber,
-        bingeTime: CalculatorUtils.seasonBingeTime(state.tvDetails!, seasonNumber),
+        bingeTime: CalculatorUtils.seasonBingeTime(
+            state.tvDetails!, seasonNumber),
         episodeCount: CalculatorUtils.episodeCountForSeason(
             state.tvDetails!, seasonNumber),
+        fineTuneBingeTime: null,
       ));
     }
   }
