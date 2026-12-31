@@ -17,6 +17,18 @@ Or export it for a single shell:
 export TMDB_API_KEY=your_key
 ```
 
+## Plan your evenings
+
+Open a TV show and select all seasons or one season. Set your usual viewing time.
+
+- **Stop at the credits** keeps episodes whole. If an episode cannot fit on any night, the planner shows the time it needs.
+- **Stop at the clock** uses the full budget and shows where to pause and resume.
+- **Edit week** sets nights off, longer evenings and an optional finish goal.
+- **Schedule** lists the episodes for each viewing night, starting from today.
+
+The planner needs complete episode runtimes for the selection. Fine-tuning adjusts each episode before scheduling.
+Settings last until you leave the show's details. The app does not track playback.
+
 ## Architecture
 
 - `lib/home` — search, TV/Movies selector, result grid.

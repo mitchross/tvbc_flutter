@@ -17,7 +17,8 @@ class TelevisionBingeCalc extends StatelessWidget {
     return RepositoryProvider.value(
       value: _tvbcRepository,
       child: MaterialApp(
-       theme: ThemeData.dark(),
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData.dark(),
         home: HomePage(),
       ),
     );
