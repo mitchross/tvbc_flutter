@@ -62,13 +62,14 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
             }
           }
         }
-        final knownEpisodes =
-            counts.values.fold(0, (sum, v) => sum + v);
+        final knownEpisodes = counts.values.fold(0, (sum, v) => sum + v);
         final hasTotals = totals.isNotEmpty && knownEpisodes > 0;
-        final totalMinutes =
-            hasTotals ? CalculatorUtils.totalMinutesFromSeasons(seasonDetails) : null;
-        final average =
-            hasTotals ? CalculatorUtils.averageFromSeasons(seasonDetails) : null;
+        final totalMinutes = hasTotals
+            ? CalculatorUtils.totalMinutesFromSeasons(seasonDetails)
+            : null;
+        final average = hasTotals
+            ? CalculatorUtils.averageFromSeasons(seasonDetails)
+            : null;
         emit(ShowdetailsState(
           status: DetailsStatus.success,
           searchType: SearchType.tv,
@@ -85,6 +86,10 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
           missingSeasons: missing,
           partialSeasons: partial,
           totalMinutes: totalMinutes,
+          viewingDays: hasTotals && totalMinutes != null
+              ? CalculatorUtils.viewingDaysForMinutes(totalMinutes, 60)
+              : null,
+          adjustedMinutes: totalMinutes,
         ));
       } else {
         final results = await Future.wait([
@@ -100,7 +105,9 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
           movieDetails: details,
           cast: results[1] as CastResponse?,
           streaming: providers,
-          bingeTime: CalculatorUtils.movieBingeTime(details),
+          bingeTime: (details.runtime ?? 0) > 0
+              ? CalculatorUtils.movieBingeTime(details)
+              : null,
           runtime: details.runtime,
         ));
       }
@@ -135,23 +142,50 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
     return state.seasonEpisodeCounts[season] ??
         (state.tvDetails == null
             ? 0
-            : CalculatorUtils.episodeCountForSeason(
-                state.tvDetails!, season));
+            : CalculatorUtils.episodeCountForSeason(state.tvDetails!, season));
   }
 
   String? _fineTuneFor(int season,
+      {int? openingCreditTime, int? closingCreditTime, bool? hasCommercials}) {
+    final minutes = _adjustedMinutesFor(season,
+        openingCreditTime: openingCreditTime,
+        closingCreditTime: closingCreditTime,
+        hasCommercials: hasCommercials);
+    if (minutes == null) return null;
+    return CalculatorUtils.totalBingeTimeFromMinutes(minutes);
+  }
+
+  int? _adjustedMinutesFor(int season,
       {int? openingCreditTime, int? closingCreditTime, bool? hasCommercials}) {
     final minutes = _minutesFor(season);
     if (minutes == null) return null;
     final episodes = _episodesFor(season);
     if (episodes == 0) return null;
-    return CalculatorUtils.fineTuneFromMinutes(
+    final hasAdjustments = (hasCommercials ?? state.hasCommercials) ||
+        (openingCreditTime ?? state.openingCreditTime) > 0 ||
+        (closingCreditTime ?? state.closingCreditTime) > 0;
+    if (!hasAdjustments) return minutes;
+    return CalculatorUtils.fineTuneMinutesFromMinutes(
       totalMinutes: minutes,
       episodeCount: episodes,
       openingCreditTime: openingCreditTime ?? state.openingCreditTime,
       closingCreditTime: closingCreditTime ?? state.closingCreditTime,
       hasCommercials: hasCommercials ?? state.hasCommercials,
     );
+  }
+
+  void _recomputePlanner() {
+    if (state.searchType != SearchType.tv || state.tvDetails == null) return;
+    final minutes = _adjustedMinutesFor(state.selectedSeason);
+    if (minutes == null || state.dailyMinutes <= 0) {
+      emit(state.copyWith(viewingDays: null));
+      return;
+    }
+    emit(state.copyWith(
+      viewingDays:
+          CalculatorUtils.viewingDaysForMinutes(minutes, state.dailyMinutes),
+      adjustedMinutes: minutes,
+    ));
   }
 
   void applyFineTune({
@@ -173,16 +207,19 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
             closingCreditTime: closingCreditTime,
             hasCommercials: hasCommercials)
         : null;
-    if (fineTune == null && !hadAdjustments) {
-      emit(withState.copyWith(clearFineTune: true));
-      return;
-    }
     if (fineTune == null) {
-      // No exact minutes for this season — leave the original total.
       emit(withState.copyWith(clearFineTune: true));
+      _recomputePlanner();
       return;
     }
     emit(withState.copyWith(fineTuneBingeTime: fineTune));
+    _recomputePlanner();
+  }
+
+  void setDailyMinutes(int minutesPerDay) {
+    if (minutesPerDay <= 0) return;
+    emit(state.copyWith(dailyMinutes: minutesPerDay));
+    _recomputePlanner();
   }
 
   void resetFineTune() {
@@ -194,6 +231,12 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
       closingCreditTime: 0,
       clearFineTune: true,
     ));
+    _recomputePlanner();
+  }
+
+  void retryMissingSeasons() {
+    if (state.tvDetails == null) return;
+    load();
   }
 
   void selectSeason(int seasonNumber) {
@@ -206,8 +249,8 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
             state.closingCreditTime > 0;
         emit(state.copyWith(
           selectedSeason: 0,
-          bingeTime: CalculatorUtils.totalBingeTimeFromMinutes(
-              state.totalMinutes!),
+          bingeTime:
+              CalculatorUtils.totalBingeTimeFromMinutes(state.totalMinutes!),
           episodeCount: _episodesFor(0),
           fineTuneBingeTime: hasAdjustments ? _fineTuneFor(0) : null,
           clearFineTune: !hasAdjustments,
@@ -218,6 +261,7 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
           clearBingeTime: true,
           clearFineTune: true,
           clearEpisodeCount: true,
+          viewingDays: null,
         ));
       }
       return;
@@ -234,8 +278,7 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
         episodeCount: state.seasonEpisodeCounts[seasonNumber] ??
             CalculatorUtils.episodeCountForSeason(
                 state.tvDetails!, seasonNumber),
-        fineTuneBingeTime:
-            hasAdjustments ? _fineTuneFor(seasonNumber) : null,
+        fineTuneBingeTime: hasAdjustments ? _fineTuneFor(seasonNumber) : null,
         clearFineTune: !hasAdjustments,
       ));
     } else {
@@ -244,7 +287,9 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
         clearBingeTime: true,
         clearFineTune: true,
         clearEpisodeCount: true,
+        viewingDays: null,
       ));
     }
+    _recomputePlanner();
   }
 }

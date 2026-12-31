@@ -3,9 +3,9 @@ import 'package:tvbc_flutter/home/cubit/search_cubit.dart';
 import 'package:tvbc_repository/tvbc_repository.dart';
 
 class FakeRepo extends TvbcRepository {
-  Future<TvSearchResults> searchTVShows(String term) async =>
+  Future<TvSearchResults> searchTVShows(String term, {int page = 1}) async =>
       const TvSearchResults(results: []);
-  Future<MovieSearchResults> searchMovies(String term) async =>
+  Future<MovieSearchResults> searchMovies(String term, {int page = 1}) async =>
       const MovieSearchResults(results: []);
 }
 

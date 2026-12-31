@@ -11,15 +11,17 @@ class TvbcRepository {
   final TmdbApiClient _tmdbApiClient;
   final Map<String, SeasonDetails> _seasonCache = {};
 
-  Future<TvSearchResults> searchTVShows(String searchTerm) =>
-      _tmdbApiClient.searchTv(searchTerm);
+  Future<TvSearchResults> searchTVShows(String searchTerm, {int page = 1}) =>
+      _tmdbApiClient.searchTv(searchTerm, page: page);
 
-  Future<MovieSearchResults> searchMovies(String searchTerm) =>
-      _tmdbApiClient.searchMovie(searchTerm);
+  Future<MovieSearchResults> searchMovies(String searchTerm, {int page = 1}) =>
+      _tmdbApiClient.searchMovie(searchTerm, page: page);
 
-  Future<TvShowDetails> getShowById(String id) => _tmdbApiClient.getTvShowById(id);
+  Future<TvShowDetails> getShowById(String id) =>
+      _tmdbApiClient.getTvShowById(id);
 
-  Future<MovieDetails> getMovieById(String id) => _tmdbApiClient.getMovieById(id);
+  Future<MovieDetails> getMovieById(String id) =>
+      _tmdbApiClient.getMovieById(id);
 
   Future<CastResponse> getCast(String id, SearchType type) =>
       _tmdbApiClient.getCast(id, type.path);

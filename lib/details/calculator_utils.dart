@@ -117,8 +117,8 @@ class CalculatorUtils {
       if (avg == 30 || avg == 60) {
         final target = avg == 30 ? 22 : 45;
         return convertToDaysHoursMins(
-            (target - openingCreditTime - closingCreditTime)
-                .clamp(0, 1 << 30) * episodeCount);
+            (target - openingCreditTime - closingCreditTime).clamp(0, 1 << 30) *
+                episodeCount);
       }
     }
     final adjusted =
@@ -131,14 +131,46 @@ class CalculatorUtils {
       (details.seasons ?? []).where((s) => (s.seasonNumber ?? 0) != 0).toList();
 
   /// Sum of episode runtimes for one season, ignoring missing runtimes.
-  static int seasonMinutes(SeasonDetails season) =>
-      season.episodes.where((e) => (e.runtime ?? 0) > 0).fold(0, (sum, e) => sum + (e.runtime ?? 0));
+  static int seasonMinutes(SeasonDetails season) => season.episodes
+      .where((e) => (e.runtime ?? 0) > 0)
+      .fold(0, (sum, e) => sum + (e.runtime ?? 0));
 
   /// All regular seasons combined from season details.
-  static int totalMinutesFromSeasons(List<SeasonDetails> seasons) =>
-      seasons.where((s) => (s.seasonNumber ?? 0) != 0).fold(0, (sum, s) => sum + seasonMinutes(s));
+  static int totalMinutesFromSeasons(List<SeasonDetails> seasons) => seasons
+      .where((s) => (s.seasonNumber ?? 0) != 0)
+      .fold(0, (sum, s) => sum + seasonMinutes(s));
 
-  static String totalBingeTimeFromMinutes(int minutes) => convertToDaysHoursMins(minutes);
+  static String totalBingeTimeFromMinutes(int minutes) =>
+      convertToDaysHoursMins(minutes);
+
+  static int fineTuneMinutesFromMinutes({
+    required int totalMinutes,
+    required int episodeCount,
+    required int openingCreditTime,
+    required int closingCreditTime,
+    required bool hasCommercials,
+  }) {
+    if (hasCommercials && episodeCount > 0) {
+      final avg = totalMinutes ~/ episodeCount;
+      if (avg == 30 || avg == 60) {
+        final target = avg == 30 ? 22 : 45;
+        return ((target - openingCreditTime - closingCreditTime)
+                .clamp(0, 1 << 30) *
+            episodeCount);
+      }
+    }
+    return (totalMinutes -
+            (openingCreditTime + closingCreditTime) * episodeCount)
+        .clamp(0, 1 << 30);
+  }
+
+  static int viewingDaysForMinutes(int minutes, int minutesPerDay) {
+    if (minutes <= 0 || minutesPerDay <= 0) return 0;
+    return (minutes + minutesPerDay - 1) ~/ minutesPerDay;
+  }
+
+  static int adjustedMinutesFromState(int? minutes, int? fineTuneMinutes) =>
+      fineTuneMinutes ?? minutes ?? 0;
 
   static int averageFromSeasons(List<SeasonDetails> seasons) {
     var episodes = 0;

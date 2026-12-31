@@ -70,10 +70,37 @@ class DetailsView2 extends StatelessWidget {
                           style: Theme.of(context).textTheme.titleLarge),
                       Text(state.fineTuneBingeTime ?? state.bingeTime!,
                           style: Theme.of(context).textTheme.headlineSmall),
+                      if (state.fineTuneBingeTime != null &&
+                          state.fineTuneBingeTime != state.bingeTime) ...[
+                        Text('Original: ${state.bingeTime!}',
+                            style: Theme.of(context).textTheme.bodySmall),
+                      ],
                       if (state.runtime != null)
                         Text('Average runtime: ${state.runtime} min'),
                       if (state.episodeCount != null)
                         Text('${state.episodeCount} episodes'),
+                    ] else if (isTv) ...[
+                      Text('Runtime unavailable',
+                          style: Theme.of(context).textTheme.titleLarge),
+                    ],
+                    if (isTv && state.viewingDays != null) ...[
+                      const SizedBox(height: 16),
+                      Text('Watch planner',
+                          style: Theme.of(context).textTheme.titleLarge),
+                      Text(
+                          'At ${state.dailyMinutes} minutes a day, this takes ${state.viewingDays} days (pausing mid-episode allowed).'),
+                      DropdownButton<int>(
+                        value: state.dailyMinutes,
+                        items: [30, 45, 60, 90, 120]
+                            .map((v) => DropdownMenuItem(
+                                value: v, child: Text('$v min/day')))
+                            .toList(),
+                        onChanged: (v) => v == null
+                            ? null
+                            : context
+                                .read<ShowdetailsCubit>()
+                                .setDailyMinutes(v),
+                      ),
                     ],
                     if (state.missingSeasons.isNotEmpty)
                       Text('Incomplete totals — missing season '

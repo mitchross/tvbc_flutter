@@ -23,6 +23,10 @@ class ShowdetailsState extends Equatable {
     this.hasCommercials = false,
     this.openingCreditTime = 0,
     this.closingCreditTime = 0,
+    this.dailyMinutes = 60,
+    this.viewingDays,
+    this.failedSeasons = const [],
+    this.adjustedMinutes,
   });
 
   final DetailsStatus status;
@@ -44,6 +48,10 @@ class ShowdetailsState extends Equatable {
   final bool hasCommercials;
   final int openingCreditTime;
   final int closingCreditTime;
+  final int dailyMinutes;
+  final int? viewingDays;
+  final List<int> failedSeasons;
+  final int? adjustedMinutes;
 
   @override
   List<Object?> get props => [
@@ -66,6 +74,10 @@ class ShowdetailsState extends Equatable {
         hasCommercials,
         openingCreditTime,
         closingCreditTime,
+        dailyMinutes,
+        viewingDays,
+        failedSeasons,
+        adjustedMinutes,
       ];
 
   ShowdetailsState copyWith({
@@ -91,6 +103,10 @@ class ShowdetailsState extends Equatable {
     bool? hasCommercials,
     int? openingCreditTime,
     int? closingCreditTime,
+    int? dailyMinutes,
+    int? viewingDays,
+    List<int>? failedSeasons,
+    int? adjustedMinutes,
   }) {
     return ShowdetailsState(
       status: status ?? this.status,
@@ -113,6 +129,10 @@ class ShowdetailsState extends Equatable {
       hasCommercials: hasCommercials ?? this.hasCommercials,
       openingCreditTime: openingCreditTime ?? this.openingCreditTime,
       closingCreditTime: closingCreditTime ?? this.closingCreditTime,
+      dailyMinutes: dailyMinutes ?? this.dailyMinutes,
+      viewingDays: viewingDays ?? this.viewingDays,
+      failedSeasons: failedSeasons ?? this.failedSeasons,
+      adjustedMinutes: adjustedMinutes ?? this.adjustedMinutes,
     );
   }
 }
