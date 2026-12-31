@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
 import 'package:tvbc_repository/tvbc_repository.dart';
@@ -16,18 +18,14 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
   final SearchType searchType;
 
   Future<void> load() async {
+    if (isClosed) return;
     emit(ShowdetailsState(searchType: searchType));
     try {
       if (searchType == SearchType.tv) {
         final details = await _repository.getShowById(id);
         if (details == null) throw Exception('No details');
-        CastResponse? cast;
-        try {
-          cast = await _repository.getCast(id, SearchType.tv);
-        } catch (_) {
-          cast = null;
-        }
-        final providers = await _fetchProviders();
+        final castFuture = _safeCast(SearchType.tv);
+        final providersFuture = _fetchProviders();
         final seasonNumbers = CalculatorUtils.regularSeasons(details)
             .map((s) => s.seasonNumber!)
             .toList();
@@ -60,12 +58,16 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
             totals[s.seasonNumber!] = CalculatorUtils.seasonMinutes(s);
             final known = s.episodes.where((e) => (e.runtime ?? 0) > 0).length;
             counts[s.seasonNumber!] = known;
-            final meta = CalculatorUtils.episodeCountForSeason(details, s.seasonNumber!);
-            if (s.episodes.isEmpty || known != s.episodes.length || (meta > 0 && s.episodes.length != meta)) {
+            final meta =
+                CalculatorUtils.episodeCountForSeason(details, s.seasonNumber!);
+            if (s.episodes.isEmpty ||
+                known != s.episodes.length ||
+                (meta > 0 && s.episodes.length != meta)) {
               partial.add(s.seasonNumber!);
             }
             if (known > 0) {
-              seasonAverages[s.seasonNumber!] = totals[s.seasonNumber!]! ~/ known;
+              seasonAverages[s.seasonNumber!] =
+                  totals[s.seasonNumber!]! ~/ known;
             }
           }
         }
@@ -81,8 +83,8 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
           status: DetailsStatus.success,
           searchType: SearchType.tv,
           tvDetails: details,
-          cast: cast,
-          streaming: providers,
+          cast: null,
+          streaming: null,
           bingeTime: totalMinutes == null
               ? null
               : CalculatorUtils.totalBingeTimeFromMinutes(totalMinutes),
@@ -94,34 +96,40 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
           missingSeasons: missing,
           partialSeasons: partial,
           totalMinutes: totalMinutes,
-          viewingDays: hasTotals && totalMinutes != null && missing.isEmpty && partial.isEmpty
+          viewingDays: hasTotals &&
+                  totalMinutes != null &&
+                  missing.isEmpty &&
+                  partial.isEmpty
               ? CalculatorUtils.viewingDaysForMinutes(totalMinutes, 60)
               : null,
           adjustedMinutes: totalMinutes,
         ));
+        if (!isClosed)
+          unawaited(_resolveOptionalData(castFuture, providersFuture));
       } else {
-        final results = await Future.wait([
-          _repository.getMovieById(id),
-          _repository.getCast(id, SearchType.movie),
-        ]);
-        final details = results[0] as MovieDetails?;
+        final details = await _repository.getMovieById(id);
         if (details == null) throw Exception('No details');
-        final providers = await _fetchProviders();
+        final castFuture = _safeCast(SearchType.movie);
+        final providersFuture = _fetchProviders();
         emit(ShowdetailsState(
           status: DetailsStatus.success,
           searchType: SearchType.movie,
           movieDetails: details,
-          cast: results[1] as CastResponse?,
-          streaming: providers,
+          cast: null,
+          streaming: null,
           bingeTime: (details.runtime ?? 0) > 0
               ? CalculatorUtils.movieBingeTime(details)
               : null,
           runtime: details.runtime,
         ));
+        if (!isClosed)
+          unawaited(_resolveOptionalData(castFuture, providersFuture));
       }
     } on Exception {
-      emit(ShowdetailsState(
-          status: DetailsStatus.failure, searchType: searchType));
+      if (!isClosed) {
+        emit(ShowdetailsState(
+            status: DetailsStatus.failure, searchType: searchType));
+      }
     }
   }
 
@@ -131,6 +139,28 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
     } catch (_) {
       return null;
     }
+  }
+
+  Future<CastResponse?> _safeCast(SearchType type) async {
+    try {
+      return await _repository.getCast(id, type);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _applyOptionalData(Future<CastResponse?> castFuture,
+      Future<WatchProviders?> providersFuture) async {
+    final cast = await castFuture;
+    final providers = await providersFuture;
+    if (isClosed) return;
+    emit(state.copyWith(cast: cast, streaming: providers));
+  }
+
+  Future<void> _resolveOptionalData(Future<CastResponse?> castFuture,
+      Future<WatchProviders?> providersFuture) async {
+    if (isClosed) return;
+    await _applyOptionalData(castFuture, providersFuture);
   }
 
   int? _minutesFor(int season) {
@@ -252,9 +282,50 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
     _recomputePlanner();
   }
 
-  void retryMissingSeasons() {
+  Future<void> retryMissingSeasons() async {
     if (state.tvDetails == null) return;
-    load();
+    final prev = state;
+    await load();
+    if (isClosed) return;
+    if (prev.selectedSeason != 0) {
+      emit(state.copyWith(
+        selectedSeason: prev.selectedSeason,
+        runtime: state.seasonAverages[prev.selectedSeason],
+        hasCommercials: prev.hasCommercials,
+        openingCreditTime: prev.openingCreditTime,
+        closingCreditTime: prev.closingCreditTime,
+        dailyMinutes: prev.dailyMinutes,
+      ));
+    } else {
+      emit(state.copyWith(
+        hasCommercials: prev.hasCommercials,
+        openingCreditTime: prev.openingCreditTime,
+        closingCreditTime: prev.closingCreditTime,
+        dailyMinutes: prev.dailyMinutes,
+      ));
+    }
+    // Reapply season selection after reload.
+    if (prev.selectedSeason != 0) {
+      final minutes = state.seasonTotals[prev.selectedSeason];
+      final known = state.seasonEpisodeCounts[prev.selectedSeason] ?? 0;
+      if (minutes != null && minutes > 0 && known > 0) {
+        final hasAdj = prev.hasCommercials ||
+            prev.openingCreditTime > 0 ||
+            prev.closingCreditTime > 0;
+        emit(state.copyWith(
+          bingeTime: CalculatorUtils.totalBingeTimeFromMinutes(minutes),
+          episodeCount: known,
+          fineTuneBingeTime: hasAdj
+              ? _fineTuneFor(prev.selectedSeason,
+                  openingCreditTime: prev.openingCreditTime,
+                  closingCreditTime: prev.closingCreditTime,
+                  hasCommercials: prev.hasCommercials)
+              : null,
+          clearFineTune: !hasAdj,
+        ));
+      }
+    }
+    _recomputePlanner();
   }
 
   void selectSeason(int seasonNumber) {
@@ -270,7 +341,12 @@ class ShowdetailsCubit extends Cubit<ShowdetailsState> {
           bingeTime:
               CalculatorUtils.totalBingeTimeFromMinutes(state.totalMinutes!),
           episodeCount: _episodesFor(0),
-          runtime: state.runtime,
+          runtime: state.seasonTotals.isNotEmpty &&
+                  (state.seasonEpisodeCounts.values.fold(0, (a, b) => a + b)) >
+                      0
+              ? state.totalMinutes! ~/
+                  (state.seasonEpisodeCounts.values.fold(0, (a, b) => a + b))
+              : null,
           fineTuneBingeTime: hasAdjustments ? _fineTuneFor(0) : null,
           clearFineTune: !hasAdjustments,
         ));

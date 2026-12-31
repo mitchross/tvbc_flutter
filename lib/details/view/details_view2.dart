@@ -43,27 +43,14 @@ class DetailsView2 extends StatelessWidget {
             : <Season>[];
 
         return Scaffold(
-          appBar: AppBar(title: Text(title ?? 'Details')),
           body: ListView(
             children: [
-              if (backdrop != null)
-                Image.network(
-                  CalculatorUtils.posterUrl(backdrop, large: true),
-                  height: 300,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) =>
-                      SizedBox(height: 200, child: _bingeCard(state, poster)),
-                )
-              else
-                _bingeCard(state, poster),
+              _hero(state, title, backdrop, poster, year, category),
               Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title ?? '',
-                        style: Theme.of(context).textTheme.headlineMedium),
-                    Text('$year  $category'),
                     if (state.bingeTime != null) ...[
                       const SizedBox(height: 8),
                       Text('TOTAL BINGE TIME',
@@ -79,7 +66,7 @@ class DetailsView2 extends StatelessWidget {
                         Text('Average runtime: ${state.runtime} min'),
                       if (state.episodeCount != null)
                         Text('${state.episodeCount} episodes'),
-                    ] else if (isTv) ...[
+                    ] else ...[
                       Text('Runtime unavailable',
                           style: Theme.of(context).textTheme.titleLarge),
                     ],
@@ -161,21 +148,25 @@ class DetailsView2 extends StatelessWidget {
                         child: const Text('Reset fine-tune'),
                       ),
                     ],
-                    if (state.streaming != null && !state.streaming!.isEmpty) ...[
+                    if (state.streaming != null &&
+                        !state.streaming!.isEmpty) ...[
                       const SizedBox(height: 16),
                       Text('Streaming (US)',
                           style: Theme.of(context).textTheme.titleLarge),
                       Builder(builder: (context) {
                         final seen = <String>{};
                         final lines = <String>[];
-                        void addCategory(String label, List<WatchProviderOffer> offers) {
+                        void addCategory(
+                            String label, List<WatchProviderOffer> offers) {
                           final names = <String>[];
                           for (final o in offers) {
                             final name = o.providerName;
                             if (name != null && seen.add(name)) names.add(name);
                           }
-                          if (names.isNotEmpty) lines.add('$label: ${names.join(', ')}');
+                          if (names.isNotEmpty)
+                            lines.add('$label: ${names.join(', ')}');
                         }
+
                         addCategory('Subscription', state.streaming!.flatrate);
                         addCategory('Free', state.streaming!.free);
                         addCategory('Ads', state.streaming!.ads);
@@ -187,7 +178,8 @@ class DetailsView2 extends StatelessWidget {
                             for (final line in lines) Text(line),
                             const SizedBox(height: 8),
                             const Text('Data from JustWatch via TMDB.'),
-                            const Text('This product uses the TMDB API but is not endorsed or certified by TMDB.'),
+                            const Text(
+                                'This product uses the TMDB API but is not endorsed or certified by TMDB.'),
                           ],
                         );
                       }),
@@ -283,6 +275,56 @@ class DetailsView2 extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+
+  Widget _hero(ShowdetailsState state, String? title, String? backdrop,
+      String? poster, String year, String category) {
+    final art = backdrop ?? poster;
+    return Stack(
+      children: [
+        SizedBox(
+          height: 300,
+          width: double.infinity,
+          child: art == null
+              ? const Center(child: Text('No poster available'))
+              : Image.network(
+                  CalculatorUtils.posterUrl(art, large: true),
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) =>
+                      const Center(child: Text('No poster available')),
+                ),
+        ),
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Colors.transparent, Colors.black.withOpacity(0.65)],
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          left: 16,
+          right: 16,
+          bottom: 16,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (title != null)
+                Text(title!,
+                    style: const TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white)),
+              Text('$year  $category',
+                  style: const TextStyle(color: Colors.white70)),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
