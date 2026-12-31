@@ -23,34 +23,35 @@ class TmdbApiClient {
 
   Map<String, dynamic> _auth() => {'api_key': _apiKey, 'language': 'en-US'};
 
-
-  Future<TvSearchResults> searchTv(String term) async {
+  Future<TvSearchResults> searchTv(String term, {int page = 1}) async {
     if (_apiKey.isEmpty) throw TmdbException('TMDB_API_KEY is not set');
     try {
       final r = await _dio.get('/search/tv', queryParameters: {
         ..._auth(),
-        'page': 1,
+        'page': page,
         'query': term,
         'include_adult': false,
       });
       return TvSearchResults.fromJson(r.data as Map<String, dynamic>);
     } on DioException catch (e) {
-      throw TmdbException(e.message ?? 'TMDB search failed', statusCode: e.response?.statusCode);
+      throw TmdbException(e.message ?? 'TMDB search failed',
+          statusCode: e.response?.statusCode);
     }
   }
 
-  Future<MovieSearchResults> searchMovie(String term) async {
+  Future<MovieSearchResults> searchMovie(String term, {int page = 1}) async {
     if (_apiKey.isEmpty) throw TmdbException('TMDB_API_KEY is not set');
     try {
       final r = await _dio.get('/search/movie', queryParameters: {
         ..._auth(),
-        'page': 1,
+        'page': page,
         'query': term,
         'include_adult': false,
       });
       return MovieSearchResults.fromJson(r.data as Map<String, dynamic>);
     } on DioException catch (e) {
-      throw TmdbException(e.message ?? 'TMDB search failed', statusCode: e.response?.statusCode);
+      throw TmdbException(e.message ?? 'TMDB search failed',
+          statusCode: e.response?.statusCode);
     }
   }
 
@@ -60,7 +61,8 @@ class TmdbApiClient {
       final r = await _dio.get('/tv/$id', queryParameters: _auth());
       return TvShowDetails.fromJson(r.data as Map<String, dynamic>);
     } on DioException catch (e) {
-      throw TmdbException(e.message ?? 'TMDB tv details failed', statusCode: e.response?.statusCode);
+      throw TmdbException(e.message ?? 'TMDB tv details failed',
+          statusCode: e.response?.statusCode);
     }
   }
 
@@ -70,7 +72,8 @@ class TmdbApiClient {
       final r = await _dio.get('/movie/$id', queryParameters: _auth());
       return MovieDetails.fromJson(r.data as Map<String, dynamic>);
     } on DioException catch (e) {
-      throw TmdbException(e.message ?? 'TMDB movie details failed', statusCode: e.response?.statusCode);
+      throw TmdbException(e.message ?? 'TMDB movie details failed',
+          statusCode: e.response?.statusCode);
     }
   }
 
@@ -80,27 +83,32 @@ class TmdbApiClient {
       final r = await _dio.get('/$type/$id/credits', queryParameters: _auth());
       return CastResponse.fromJson(r.data as Map<String, dynamic>);
     } on DioException catch (e) {
-      throw TmdbException(e.message ?? 'TMDB cast failed', statusCode: e.response?.statusCode);
+      throw TmdbException(e.message ?? 'TMDB cast failed',
+          statusCode: e.response?.statusCode);
     }
   }
 
   Future<SeasonDetails> getSeasonDetails(String id, int seasonNumber) async {
     if (_apiKey.isEmpty) throw TmdbException('TMDB_API_KEY is not set');
     try {
-      final r = await _dio.get('/tv/$id/season/$seasonNumber', queryParameters: _auth());
+      final r = await _dio.get('/tv/$id/season/$seasonNumber',
+          queryParameters: _auth());
       return SeasonDetails.fromJson(r.data as Map<String, dynamic>);
     } on DioException catch (e) {
-      throw TmdbException(e.message ?? 'TMDB season failed', statusCode: e.response?.statusCode);
+      throw TmdbException(e.message ?? 'TMDB season failed',
+          statusCode: e.response?.statusCode);
     }
   }
 
   Future<WatchProviders> getWatchProviders(String id, String type) async {
     if (_apiKey.isEmpty) throw TmdbException('TMDB_API_KEY is not set');
     try {
-      final r = await _dio.get('/$type/$id/watch/providers', queryParameters: _auth());
+      final r = await _dio.get('/$type/$id/watch/providers',
+          queryParameters: _auth());
       return WatchProviders.fromJson(r.data as Map<String, dynamic>);
     } on DioException catch (e) {
-      throw TmdbException(e.message ?? 'TMDB watch providers failed', statusCode: e.response?.statusCode);
+      throw TmdbException(e.message ?? 'TMDB watch providers failed',
+          statusCode: e.response?.statusCode);
     }
   }
 }

@@ -1,37 +1,42 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class SearchBar extends StatelessWidget {
   const SearchBar({
-    Key? key,
-    this.onChanged,
+    super.key,
+    this.controller,
+    this.hintText = 'Search…',
     this.onSubmitted,
-    this.trailing,
-  }) : super(key: key);
+    this.onClear,
+  });
 
-  final ValueSetter<String>? onChanged;
-  final Widget? trailing;
+  final TextEditingController? controller;
+  final String hintText;
   final ValueChanged<String>? onSubmitted;
+  final VoidCallback? onClear;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 50,
+      height: 56,
       child: TextField(
         key: const Key('searchBar_textField'),
-        style: GoogleFonts.roboto(),
+        controller: controller,
         decoration: InputDecoration(
           filled: true,
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(180),
+            borderRadius: BorderRadius.circular(28),
             borderSide: BorderSide.none,
           ),
           prefixIcon: const Icon(Icons.search),
-          suffixIcon: trailing,
-          hintText: 'search here',
-          hintStyle: GoogleFonts.roboto(),
+          suffixIcon: controller != null && controller!.text.isNotEmpty
+              ? IconButton(
+                  icon: const Icon(Icons.clear),
+                  onPressed: onClear,
+                  tooltip: 'Clear search',
+                )
+              : null,
+          hintText: hintText,
         ),
-        onChanged: onChanged,
         onSubmitted: onSubmitted,
       ),
     );
